@@ -20,13 +20,11 @@ Admin shows **Hoy** (Visits today at the selected Location, from rows that still
 
 The public page tells the visitor, in Spanish, that the name is only for the access log, that it is deleted after 90 days, and that the Ayuntamiento de Aldearrodrigo is the controller.
 
-See [`docs/adr/0004-visit-retention.md`](./docs/adr/0004-visit-retention.md).
-
 ## Why the Password is weak on purpose
 
 Admin is **not** per-person accounts. Whoever knows `ADMIN_PASSWORD` is the Operator. That is a village-usability choice (the town hall can hand over one secret), not strong authentication.
 
-See [`docs/adr/0001-v1-shared-password.md`](./docs/adr/0001-v1-shared-password.md). Do not “fix” this by adding Google/X sign-in; that decision is recorded in [`docs/adr/0003-no-platform-accounts.md`](./docs/adr/0003-no-platform-accounts.md).
+Do not “fix” this by adding Google/X sign-in; `pnpm test` fails if an auth platform comes back.
 
 ## Use
 
@@ -109,8 +107,8 @@ HTTPS is required for the Admin cookie’s `Secure` flag in production.
 | `src/lib/admin-session.server.ts` | Shared Password session |
 | `prisma/` | Schema and migrations. Do not edit applied migration files |
 | `GLOSSARY.md` | Glossary |
-| `docs/adr/` | Why we chose this Password, archive, no platform Accounts, 90-day Visit erasure |
-| `docs/agents/` | How agent skills talk to GitHub Issues |
+| `scripts/guardrails.test.mjs` | Product rules as tests: shared Password, archive, migrations, PWA |
+| `docs/agents/` | Config for agent skills: issue tracker, triage labels, domain |
 
 ## Contributing
 
