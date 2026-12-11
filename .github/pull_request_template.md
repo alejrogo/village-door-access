@@ -1,6 +1,6 @@
 ## What
 
-<!-- What does this PR change, in GLOSSARY.md terms (Location, Visit, Access Code, …)? -->
+<!-- What does this PR change (Location, Visit, Access Code, …)? -->
 
 ## Why
 
@@ -9,4 +9,3 @@
 ## Check
 
 - [ ] UI strings are Spanish; everything else is English
-- [ ] Glossary updated if a term changed

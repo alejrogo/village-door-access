@@ -38,7 +38,7 @@ const publicServerImpls = new Set([
   "registerVisitImpl",
 ]);
 
-// GLOSSARY.md "Avoid" words that are never correct as code identifiers.
+// Domain synonyms that are never correct as code identifiers.
 const avoidedIdentifierWords = new Map([
   ["attendance", "Visit"],
   ["backoffice", "Admin"],
@@ -265,7 +265,7 @@ test("paths and links in Markdown files point at files that exist", () => {
   );
 });
 
-test("code identifiers use GLOSSARY.md terms", () => {
+test("code identifiers avoid forbidden domain synonyms", () => {
   const offenders = [];
   for (const file of sources) {
     const source = ts.createSourceFile(
@@ -293,5 +293,5 @@ test("code identifiers use GLOSSARY.md terms", () => {
     };
     visit(source);
   }
-  assert.deepEqual(offenders, [], "Rename to the GLOSSARY.md term.");
+  assert.deepEqual(offenders, [], "Rename to the domain term.");
 });

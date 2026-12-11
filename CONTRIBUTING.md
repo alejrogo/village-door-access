@@ -4,7 +4,7 @@ Thanks for helping. This repo is Village door access, an open-source door-access
 
 ## Before you write code
 
-1. Read [`GLOSSARY.md`](./GLOSSARY.md). Use those terms in issues, commits, tests, and identifiers. Do not call a Location a gym, site, or door-record.
+1. Use the domain terms in issues, commits, tests, and identifiers: Location, Visit, Access Code, Password, Visitor, Operator, Admin. Do not call a Location a gym, site, or door-record. Forbidden synonyms are the avoid-word list in `scripts/guardrails.test.mjs`.
 2. Product rules are tests: `scripts/guardrails.test.mjs` and the domain tests in `scripts/`. A failing one says why the rule exists.
 3. Open or claim an issue first for anything larger than a typo. Labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
 
@@ -40,7 +40,7 @@ pnpm test
 
 ## How to change things
 
-Update `GLOSSARY.md` in the same change if you introduce or rename a term.
+If you introduce or rename a domain term, update identifiers, tests, and the avoid-word list in `scripts/guardrails.test.mjs`.
 
 ## Commits and pull requests
 

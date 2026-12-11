@@ -2,7 +2,7 @@
 
 Open-source door access for a village site. A visitor picks a **Location** (any physical door — gym hall, pavilion, pool), leaves their name, and sees that Location’s four-digit **Access Code**. An operator opens **Admin** (Gestión) with one shared **Password**, adds Locations, rotates codes, and reads the visit log.
 
-The visitor UI is Spanish. Code, issues, and docs are English. Domain words live in [`GLOSSARY.md`](./GLOSSARY.md).
+The visitor UI is Spanish. Code, issues, and docs are English.
 
 **v0.1.0** is usable: seed Location **Acceso 1**, visit registration, per-Location Access Codes, archive/restore, Password gate at `/login`.
 
@@ -106,9 +106,7 @@ HTTPS is required for the Admin cookie’s `Secure` flag in production.
 | `src/lib/access.*` | Locations, Access Codes, Visits |
 | `src/lib/admin-session.server.ts` | Shared Password session |
 | `prisma/` | Schema and migrations. Do not edit applied migration files |
-| `GLOSSARY.md` | Glossary |
 | `scripts/guardrails.test.mjs` | Product rules as tests: shared Password, archive, migrations, PWA |
-| `docs/agents/` | Config for agent skills: issue tracker, triage labels, domain |
 
 ## Contributing
 
