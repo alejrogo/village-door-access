@@ -63,7 +63,7 @@ Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma,
 | `pnpm db:migrate` | `prisma migrate deploy` (unpooled URL if `DATABASE_URL_UNPOOLED` is set) |
 | `pnpm preview` | Serve the production build on 8080 |
 
-Schema changes: edit `prisma/schema.prisma` and add a Prisma migration. Never edit a file that has already been applied. UI strings are Spanish; everything else is English — see [CONTRIBUTING.md](./CONTRIBUTING.md).
+Schema changes: edit `prisma/schema.prisma` and add a Prisma migration. Never edit a file that has already been applied. UI strings are Spanish; everything else is English.
 
 Add to Home Screen uses `public/manifest.webmanifest` and `public/icon-180.png`. There is no service worker.
 
@@ -107,10 +107,6 @@ HTTPS is required for the Admin cookie’s `Secure` flag in production.
 | `src/lib/admin-session.server.ts` | Shared Password session |
 | `prisma/` | Schema and migrations. Do not edit applied migration files |
 | `scripts/guardrails.test.mjs` | Product rules as tests: shared Password, archive, migrations, PWA |
-
-## Contributing
-
-Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. Security reports go through [SECURITY.md](./SECURITY.md), not a public issue.
 
 ## License
 
