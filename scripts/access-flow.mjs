@@ -65,9 +65,9 @@ await run("desktop-flow", { height: 800, width: 1280 }, async (page) => {
     .getByRole("heading", { exact: true, name: "Gestión" })
     .waitFor({ timeout: 8000 });
   const adminText = await page.locator("body").textContent();
-  if (
-    !(todayVisitCount.test(adminText) && lifetimeVisitCount.test(adminText))
-  ) {
+  if (!(
+    todayVisitCount.test(adminText) && lifetimeVisitCount.test(adminText)
+  )) {
     throw new Error(
       `missing visit counts: ${adminText.match(todayVisitLine)?.[0]}`
     );

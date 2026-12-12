@@ -5,7 +5,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import ts from "typescript";
+import { isIdentifier } from "typescript/unstable/ast/is";
+import { API } from "typescript/unstable/sync";
 
 const root = path.join(import.meta.dirname, "..");
 const read = (file) => readFileSync(path.join(root, file), "utf-8");
@@ -267,31 +268,38 @@ test("paths and links in Markdown files point at files that exist", () => {
 
 test("code identifiers avoid forbidden domain synonyms", () => {
   const offenders = [];
-  for (const file of sources) {
-    const source = ts.createSourceFile(
-      file,
-      read(file),
-      ts.ScriptTarget.Latest,
-      true
-    );
-    const visit = (node) => {
-      if (ts.isIdentifier(node)) {
-        const words = node.text
-          .replaceAll(/(?<lower>[a-z0-9])(?=[A-Z])/gu, "$<lower> ")
-          .toLowerCase()
-          .split(/[\s_]+/u);
-        for (const [avoid, term] of avoidedIdentifierWords) {
-          if (
-            words.includes(avoid) ||
-            (avoid === "checkin" && words.join("").includes(avoid))
-          ) {
-            offenders.push(`${file}: ${node.text} (say ${term})`);
+  const api = new API({ cwd: root });
+  try {
+    const snapshot = api.updateSnapshot({
+      openProject: path.join(root, "tsconfig.json"),
+    });
+    const [project] = snapshot.getProjects();
+    assert.ok(project, "tsconfig.json must open a TypeScript project.");
+    for (const file of sources) {
+      const source = project.program.getSourceFile(path.join(root, file));
+      assert.ok(source, `Missing TypeScript source file for ${file}`);
+      const visit = (node) => {
+        if (isIdentifier(node)) {
+          const words = node.text
+            .replaceAll(/(?<lower>[a-z0-9])(?=[A-Z])/gu, "$<lower> ")
+            .toLowerCase()
+            .split(/[\s_]+/u);
+          for (const [avoid, term] of avoidedIdentifierWords) {
+            if (
+              words.includes(avoid) ||
+              (avoid === "checkin" && words.join("").includes(avoid))
+            ) {
+              offenders.push(`${file}: ${node.text} (say ${term})`);
+            }
           }
         }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+        node.forEachChild(visit);
+      };
+      visit(source);
+    }
+    snapshot.dispose();
+  } finally {
+    api.close();
   }
   assert.deepEqual(offenders, [], "Rename to the domain term.");
 });
