@@ -49,7 +49,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). `DATABASE_URL` must point at Neon or local Postgres. There is no in-memory fallback.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Development, testing, and verification must run against a local Docker PostgreSQL database (never a remote database). There is no in-memory fallback.
 
 Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma, and `pnpm test` load that file when it is present. Do **not** commit a `.env`. Local Admin uses the demo Password `acceso1a` (shown on `/login`) when `ADMIN_PASSWORD` is unset.
 

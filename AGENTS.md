@@ -6,6 +6,6 @@ Agents and code speak English. Spanish appears only in UI strings.
 
 `pnpm test` enforces the product rules (`scripts/guardrails.test.mjs` and the domain tests). When a change breaks one, read its message before changing the test.
 
-## Neon
+## Database
 
-Open the database in the Neon console for this project. Do not use neon.new. Keep the Neon compute in the Vercel function region (`vercel.json`).
+Development, testing, and verification must run against a local Docker PostgreSQL database (never a remote database). See `README.md` for setup.
