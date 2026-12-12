@@ -1,6 +1,6 @@
 /**
  * Shared-Password session crypto. Cookie I/O lives in admin-session.server.ts.
- * v1 Operator auth is one Password, not per-person identity (ADR-0001).
+ * v1 Operator auth is one Password, not per-person identity.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 

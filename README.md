@@ -2,7 +2,7 @@
 
 Open-source door access for a village site. A visitor picks a **Location** (any physical door — gym hall, pavilion, pool), leaves their name, and sees that Location’s four-digit **Access Code**. An operator opens **Admin** (Gestión) with one shared **Password**, adds Locations, rotates codes, and reads the visit log.
 
-The visitor UI is Spanish. Code, issues, and docs are English. Domain words live in [`GLOSSARY.md`](./GLOSSARY.md).
+The visitor UI is Spanish. Code, issues, and docs are English.
 
 **v0.1.0** is usable: seed Location **Acceso 1**, visit registration, per-Location Access Codes, archive/restore, Password gate at `/login`.
 
@@ -20,13 +20,11 @@ Admin shows **Hoy** (Visits today at the selected Location, from rows that still
 
 The public page tells the visitor, in Spanish, that the name is only for the access log, that it is deleted after 90 days, and that the Ayuntamiento de Aldearrodrigo is the controller.
 
-See [`docs/adr/0004-visit-retention.md`](./docs/adr/0004-visit-retention.md).
-
 ## Why the Password is weak on purpose
 
 Admin is **not** per-person accounts. Whoever knows `ADMIN_PASSWORD` is the Operator. That is a village-usability choice (the town hall can hand over one secret), not strong authentication.
 
-See [`docs/adr/0001-v1-shared-password.md`](./docs/adr/0001-v1-shared-password.md). Do not “fix” this by adding Google/X sign-in; that decision is recorded in [`docs/adr/0003-no-platform-accounts.md`](./docs/adr/0003-no-platform-accounts.md).
+Do not “fix” this by adding Google/X sign-in; `pnpm test` fails if an auth platform comes back.
 
 ## Use
 
@@ -51,7 +49,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). `DATABASE_URL` must point at Neon or local Postgres. There is no in-memory fallback.
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Development, testing, and verification must run against a local Docker PostgreSQL database (never a remote database). There is no in-memory fallback.
 
 Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma, and `pnpm test` load that file when it is present. Do **not** commit a `.env`. Local Admin uses the demo Password `acceso1a` (shown on `/login`) when `ADMIN_PASSWORD` is unset.
 
@@ -65,7 +63,7 @@ Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma,
 | `pnpm db:migrate` | `prisma migrate deploy` (unpooled URL if `DATABASE_URL_UNPOOLED` is set) |
 | `pnpm preview` | Serve the production build on 8080 |
 
-Schema changes: edit `prisma/schema.prisma` and add a Prisma migration. Never edit a file that has already been applied. UI strings are Spanish; everything else is English — see [CONTRIBUTING.md](./CONTRIBUTING.md).
+Schema changes: edit `prisma/schema.prisma` and add a Prisma migration. Never edit a file that has already been applied. UI strings are Spanish; everything else is English.
 
 Add to Home Screen uses `public/manifest.webmanifest` and `public/icon-180.png`. There is no service worker.
 
@@ -108,13 +106,7 @@ HTTPS is required for the Admin cookie’s `Secure` flag in production.
 | `src/lib/access.*` | Locations, Access Codes, Visits |
 | `src/lib/admin-session.server.ts` | Shared Password session |
 | `prisma/` | Schema and migrations. Do not edit applied migration files |
-| `GLOSSARY.md` | Glossary |
-| `docs/adr/` | Why we chose this Password, archive, no platform Accounts, 90-day Visit erasure |
-| `docs/agents/` | How agent skills talk to GitHub Issues |
-
-## Contributing
-
-Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request. Security reports go through [SECURITY.md](./SECURITY.md), not a public issue.
+| `scripts/guardrails.test.mjs` | Product rules as tests: shared Password, archive, migrations, PWA |
 
 ## License
 

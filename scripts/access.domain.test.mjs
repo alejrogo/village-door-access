@@ -159,3 +159,23 @@ test("a repeated name within 90 seconds at the same Location is one Visit", asyn
   });
   assert.equal(after?.visitCount, previous + 1);
 });
+
+test("opening the Visitor page erases Visit names older than 90 days (RGPD storage limitation)", async () => {
+  await getPublicStateImpl();
+  const prisma = getPrisma();
+  const oldId = randomUUID();
+  await prisma.visit.create({
+    data: {
+      accessCode: "0000",
+      id: oldId,
+      locationId: FIRST_LOCATION_ID,
+      visitedAt: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000),
+      visitorName: "Ana Caducada",
+    },
+  });
+
+  await getPublicStateImpl();
+
+  const left = await prisma.visit.count({ where: { id: oldId } });
+  assert.equal(left, 0);
+});

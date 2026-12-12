@@ -13,6 +13,6 @@ body:
     id: proposal
     attributes:
       label: Proposal
-      description: Stay inside the glossary. If you need a new term, say so.
+      description: Use domain terms (Location, Visit, Access Code). If you need a new term, say so.
     validations:
       required: true

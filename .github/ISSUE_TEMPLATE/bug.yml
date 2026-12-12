@@ -1,12 +1,12 @@
 name: Bug
-description: Something does not work as GLOSSARY.md describes
+description: Something does not work
 labels: [needs-triage]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: Use glossary terms (Location, Visit, Access Code, Password, Admin).
+      description: Use domain terms (Location, Visit, Access Code, Password, Admin).
     validations:
       required: true
   - type: textarea
