@@ -51,7 +51,7 @@ pnpm dev
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Development, testing, and verification must run against a local Docker PostgreSQL database (never a remote database). There is no in-memory fallback.
 
-Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma, and `pnpm test` load that file when it is present. Do **not** commit a `.env`. Local Admin uses the demo Password `acceso1a` (shown on `/login`) when `ADMIN_PASSWORD` is unset.
+Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma, and `pnpm test` load that file when it is present. Do **not** commit a `.env`. Local Admin uses the demo Password `acceso1a` when `ADMIN_PASSWORD` is unset. Vercel preview and production refuse to start without `ADMIN_PASSWORD` — that demo Password is not used there.
 
 | Script | What it does |
 | --- | --- |
@@ -92,7 +92,7 @@ Framework preset can stay the default for a Vite/Nitro app; do not add a second 
 After the first deploy, confirm:
 
 - `/` shows **Acceso 1** and the 90-day notice
-- `/login` accepts `ADMIN_PASSWORD` (or the local demo Password when that is unset)
+- `/login` accepts `ADMIN_PASSWORD` (local demo Password only when that is unset and the app is not on Vercel)
 - `/admin` after sign-in shows Hoy and Total
 - A Visit appears in Admin and, if mail is configured, a Notice arrives
 
