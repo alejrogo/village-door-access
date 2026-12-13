@@ -76,6 +76,18 @@ test("no env file with secrets is tracked", () => {
   );
 });
 
+test("the local demo Password is not imported by client modules", () => {
+  assert.doesNotMatch(
+    read("src/lib/access.rules.ts"),
+    /DEMO_PASSWORD/u,
+    "Keep the local demo Password in admin-session-token.ts, which client components must not import."
+  );
+  assert.doesNotMatch(
+    read("src/components/location-picker.tsx"),
+    /admin-session-token|DEMO_PASSWORD/u
+  );
+});
+
 test("Admin stays one shared Password: no auth platform, no per-person accounts", () => {
   const pkg = JSON.parse(read("package.json"));
   const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });

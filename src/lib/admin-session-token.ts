@@ -4,12 +4,19 @@
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-import { DEMO_PASSWORD, parsePassword } from "@/lib/access.rules";
+import { parsePassword } from "@/lib/access.rules";
 
 export const SESSION_HOURS = 12;
+export const LOGIN_MAX_FAILURES = 5;
+export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+/** Local `pnpm dev` only. Vercel must set ADMIN_PASSWORD — this value is public. */
+const DEMO_PASSWORD = "acceso1a";
+
+const loginFailures = new Map<string, { count: number; resetAt: number }>();
 
 export function isDemoPassword(): boolean {
-  return !process.env.ADMIN_PASSWORD?.trim();
+  return !process.env.VERCEL && !process.env.ADMIN_PASSWORD?.trim();
 }
 
 export function getAdminPassword(): string {
@@ -23,7 +30,35 @@ export function getAdminPassword(): string {
     }
     return parsed;
   }
+  if (process.env.VERCEL) {
+    throw new Error("ADMIN_PASSWORD is required on Vercel.");
+  }
   return DEMO_PASSWORD;
+}
+
+export function isLoginThrottled(key: string, now = Date.now()): boolean {
+  const bucket = loginFailures.get(key);
+  if (!bucket) {
+    return false;
+  }
+  if (bucket.resetAt <= now) {
+    loginFailures.delete(key);
+    return false;
+  }
+  return bucket.count >= LOGIN_MAX_FAILURES;
+}
+
+export function recordLoginFailure(key: string, now = Date.now()): void {
+  const bucket = loginFailures.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    loginFailures.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    return;
+  }
+  bucket.count += 1;
+}
+
+export function clearLoginFailures(key: string): void {
+  loginFailures.delete(key);
 }
 
 /**
@@ -117,8 +152,12 @@ export function tokenIsAdminSession(token: string | undefined): boolean {
 }
 
 // Fail loud as soon as the server module loads when production Password is set
-// without a valid shape or without ADMIN_SESSION_SECRET.
-if (typeof window === "undefined" && process.env.ADMIN_PASSWORD?.trim()) {
+// without a valid shape or without ADMIN_SESSION_SECRET, and when Vercel is
+// missing ADMIN_PASSWORD (no public demo Password on preview/production).
+if (
+  typeof window === "undefined" &&
+  (process.env.ADMIN_PASSWORD?.trim() || process.env.VERCEL)
+) {
   getAdminPassword();
   sessionSecret();
 }
