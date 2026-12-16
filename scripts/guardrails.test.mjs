@@ -108,18 +108,24 @@ test("Admin stays one shared Password: no auth platform, no per-person accounts"
 test("every server function is Operator-only unless it is on the public list", () => {
   const server = read("src/lib/access.server.ts");
   const blocks = server.split(/\n(?=export )/u);
+  const checked = [];
   const ungated = [];
   for (const block of blocks) {
-    const name = /^export (?:async )?function (?<name>\w+Impl)\b/u.exec(block)
-      ?.groups?.name;
-    if (
-      name &&
-      !publicServerImpls.has(name) &&
-      !block.includes("requireAdmin()")
-    ) {
+    const name =
+      /^export (?:(?:async )?function|const) (?<name>\w+Impl)\b/u.exec(block)
+        ?.groups?.name;
+    if (!name) {
+      continue;
+    }
+    checked.push(name);
+    if (!publicServerImpls.has(name) && !block.includes("requireAdmin()")) {
       ungated.push(name);
     }
   }
+  assert.ok(
+    checked.length > publicServerImpls.size,
+    "Expected Operator *Impl functions to be checked by this guardrail."
+  );
   assert.deepEqual(
     ungated,
     [],

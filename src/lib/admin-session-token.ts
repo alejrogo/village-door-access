@@ -8,11 +8,10 @@ import { DEMO_PASSWORD, parsePassword } from "@/lib/access.rules";
 
 export const SESSION_HOURS = 12;
 
-export function isDemoPassword(): boolean {
-  return !process.env.ADMIN_PASSWORD?.trim();
-}
+export const isDemoPassword = (): boolean =>
+  !process.env.ADMIN_PASSWORD?.trim();
 
-export function getAdminPassword(): string {
+export const getAdminPassword = (): string => {
   const fromEnv = process.env.ADMIN_PASSWORD?.trim();
   if (fromEnv && fromEnv.length > 0) {
     const parsed = parsePassword(fromEnv);
@@ -24,14 +23,14 @@ export function getAdminPassword(): string {
     return parsed;
   }
   return DEMO_PASSWORD;
-}
+};
 
 /**
  * HMAC key for Operator cookies.
  * Demo preview (ADMIN_PASSWORD unset) derives a process key from the demo Password.
  * When ADMIN_PASSWORD is set, ADMIN_SESSION_SECRET is required — no committed default.
  */
-export function sessionSecret(): string {
+export const sessionSecret = (): string => {
   const fromEnv = process.env.ADMIN_SESSION_SECRET?.trim();
   if (fromEnv) {
     return fromEnv;
@@ -44,48 +43,47 @@ export function sessionSecret(): string {
   throw new Error(
     "ADMIN_SESSION_SECRET is required when ADMIN_PASSWORD is set."
   );
-}
+};
 
-export function passwordsMatch(input: string, expected: string): boolean {
+export const passwordsMatch = (input: string, expected: string): boolean => {
   const a = createHash("sha256").update(input).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
-}
+};
 
-export function readSubmittedPassword(raw: string): string | { error: string } {
-  return parsePassword(raw);
-}
+export const readSubmittedPassword = (
+  raw: string
+): string | { error: string } => parsePassword(raw);
 
-function passwordDigest(password: string): string {
-  return createHash("sha256").update(password).digest("hex");
-}
+const passwordDigest = (password: string): string =>
+  createHash("sha256").update(password).digest("hex");
 
-function equalMac(left: string, right: string): boolean {
+const equalMac = (left: string, right: string): boolean => {
   const a = Buffer.from(left);
   const b = Buffer.from(right);
   if (a.length !== b.length) {
     return false;
   }
   return timingSafeEqual(a, b);
-}
+};
 
-export function signAdminToken(
+export const signAdminToken = (
   exp: number,
   password: string,
   secret: string
-): string {
+): string => {
   const body = `v2.${exp}`;
   const mac = createHmac("sha256", secret)
     .update(`${body}.${passwordDigest(password)}`)
     .digest("base64url");
   return `${body}.${mac}`;
-}
+};
 
-export function verifyAdminToken(
+export const verifyAdminToken = (
   token: string,
   password: string,
   secret: string
-): boolean {
+): boolean => {
   const parts = token.split(".");
   if (parts.length !== 3) {
     return false;
@@ -102,19 +100,19 @@ export function verifyAdminToken(
     .update(`v2.${expStr}.${passwordDigest(password)}`)
     .digest("base64url");
   return equalMac(mac, expected);
-}
+};
 
-export function issueAdminToken(nowSeconds = Date.now() / 1000): string {
+export const issueAdminToken = (nowSeconds = Date.now() / 1000): string => {
   const exp = Math.floor(nowSeconds) + SESSION_HOURS * 60 * 60;
   return signAdminToken(exp, getAdminPassword(), sessionSecret());
-}
+};
 
-export function tokenIsAdminSession(token: string | undefined): boolean {
+export const tokenIsAdminSession = (token: string | undefined): boolean => {
   if (!token) {
     return false;
   }
   return verifyAdminToken(token, getAdminPassword(), sessionSecret());
-}
+};
 
 // Fail loud as soon as the server module loads when production Password is set
 // without a valid shape or without ADMIN_SESSION_SECRET.

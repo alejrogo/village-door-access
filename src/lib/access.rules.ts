@@ -10,7 +10,7 @@ export const DEMO_PASSWORD = "acceso1a";
 const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 
-export function parsePassword(raw: string): string | { error: string } {
+export const parsePassword = (raw: string): string | { error: string } => {
   const value = raw.normalize("NFKC");
   if (value.length < PASSWORD_MIN_LENGTH) {
     return { error: "La contraseña tiene al menos 8 caracteres." };
@@ -19,9 +19,9 @@ export function parsePassword(raw: string): string | { error: string } {
     return { error: "La contraseña es demasiado larga." };
   }
   return value;
-}
+};
 
-export function parseLocationName(raw: string): string | { error: string } {
+export const parseLocationName = (raw: string): string | { error: string } => {
   const name = raw.replaceAll(/\s+/gu, " ").trim();
   if (name.length < 2) {
     return { error: "Escribe un nombre para la ubicación." };
@@ -30,14 +30,14 @@ export function parseLocationName(raw: string): string | { error: string } {
     return { error: "El nombre es demasiado largo." };
   }
   return name;
-}
+};
 
-export function locationPickerMode(
+export const locationPickerMode = (
   count: number,
   viewport: "mobile" | "desktop"
-): "tabs" | "select" {
+): "tabs" | "select" => {
   if (viewport === "mobile") {
     return count > 3 ? "select" : "tabs";
   }
   return count > 6 ? "select" : "tabs";
-}
+};

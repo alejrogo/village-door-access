@@ -1,17 +1,16 @@
 import { formatDateTime } from "@/lib/utils";
 
-export function isEmailConfigured(): boolean {
-  return Boolean(
+export const isEmailConfigured = (): boolean =>
+  Boolean(
     process.env.NOTIFY_EMAIL?.trim() && process.env.RESEND_API_KEY?.trim()
   );
-}
 
-export async function sendVisitEmail(input: {
+export const sendVisitEmail = async (input: {
   name: string;
   code: string;
   visitedAt: string;
   locationName: string;
-}): Promise<{ sent: boolean; error?: string }> {
+}): Promise<{ sent: boolean; error?: string }> => {
   const to = process.env.NOTIFY_EMAIL?.trim();
   const key = process.env.RESEND_API_KEY?.trim();
   if (!(to && key)) {
@@ -58,4 +57,4 @@ export async function sendVisitEmail(input: {
       sent: false,
     };
   }
-}
+};

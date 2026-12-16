@@ -8,7 +8,7 @@ import { PrismaClient } from "@/generated/prisma/client";
  * fallback — Prisma talks the Postgres protocol only. Typed env:
  * `src/env.ts`.
  */
-function requireDatabaseUrl(): string {
+const requireDatabaseUrl = (): string => {
   const url =
     typeof env.DATABASE_URL === "string" ? env.DATABASE_URL.trim() : "";
   if (!url) {
@@ -17,13 +17,13 @@ function requireDatabaseUrl(): string {
     );
   }
   return url;
-}
+};
 
 const globalRef = globalThis as typeof globalThis & {
   __prisma__?: PrismaClient;
 };
 
-function createPrisma(): PrismaClient {
+const createPrisma = (): PrismaClient => {
   if (typeof window !== "undefined") {
     throw new TypeError(
       "@/lib/db is server-only — call getPrisma() from a createServerFn " +
@@ -32,14 +32,14 @@ function createPrisma(): PrismaClient {
   }
   const adapter = new PrismaPg({ connectionString: requireDatabaseUrl() });
   return new PrismaClient({ adapter });
-}
+};
 
 /**
  * Shared, **server-only** Prisma Client. Memoized on globalThis so Vite HMR
  * does not open a second pool. Schema lives in `prisma/`; Neon applies it
  * with `prisma migrate deploy` during `pnpm build`.
  */
-export function getPrisma(): PrismaClient {
+export const getPrisma = (): PrismaClient => {
   globalRef.__prisma__ ??= createPrisma();
   return globalRef.__prisma__;
-}
+};

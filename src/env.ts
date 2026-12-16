@@ -16,14 +16,16 @@ if (existsSync(".env.development.local")) {
  * Neon pooled hosts look like `ep-name-pooler.<region>.aws.neon.tech`.
  * The endpoint (first hostname label) ends with `-pooler`.
  */
-export function databaseHostEndsWithPooler(connectionString: string): boolean {
+export const databaseHostEndsWithPooler = (
+  connectionString: string
+): boolean => {
   try {
     const endpoint = new URL(connectionString).hostname.split(".")[0] ?? "";
     return endpoint.endsWith("-pooler");
   } catch {
     return false;
   }
-}
+};
 
 /**
  * URL for `prisma migrate deploy`. Prefers `DATABASE_URL_UNPOOLED`, then
@@ -31,9 +33,9 @@ export function databaseHostEndsWithPooler(connectionString: string): boolean {
  * URL — `DIRECT_URL` does not satisfy that. Empty when nothing is set, so
  * `prisma generate` still runs before a database exists.
  */
-export function migrateDatabaseUrl(
+export const migrateDatabaseUrl = (
   runtime: NodeJS.ProcessEnv = process.env
-): string {
+): string => {
   const databaseUrl = runtime.DATABASE_URL?.trim() ?? "";
   const unpooled = runtime.DATABASE_URL_UNPOOLED?.trim() ?? "";
   const direct = runtime.DIRECT_URL?.trim() ?? "";
@@ -43,7 +45,7 @@ export function migrateDatabaseUrl(
     );
   }
   return unpooled || direct || databaseUrl;
-}
+};
 
 const nonEmpty = z.string().trim().min(1);
 

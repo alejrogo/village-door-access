@@ -15,43 +15,7 @@ import appCss from "../styles.css?url";
 
 const APP_NAME = "Acceso";
 
-export const Route = createRootRoute({
-  staleTime: 60_000,
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Acceso — código de puerta" },
-      {
-        name: "description",
-        content: "Código de acceso de la puerta y registro de visitas.",
-      },
-      { name: "apple-mobile-web-app-title", content: APP_NAME },
-      { name: "theme-color", content: "#efe8de" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/icon-180.png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap",
-      },
-    ],
-  }),
-  loader: () => getAdminSession(),
-  component: RootDocument,
-});
-
-function RootDocument() {
+const RootDocument = () => {
   const session = Route.useLoaderData();
   return (
     <html className="antialiased" lang="es" suppressHydrationWarning>
@@ -89,4 +53,40 @@ function RootDocument() {
       </body>
     </html>
   );
-}
+};
+
+export const Route = createRootRoute({
+  staleTime: 60_000,
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Acceso — código de puerta" },
+      {
+        name: "description",
+        content: "Código de acceso de la puerta y registro de visitas.",
+      },
+      { name: "apple-mobile-web-app-title", content: APP_NAME },
+      { name: "theme-color", content: "#efe8de" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icon-180.png" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      {
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap",
+      },
+    ],
+  }),
+  loader: () => getAdminSession(),
+  component: RootDocument,
+});
