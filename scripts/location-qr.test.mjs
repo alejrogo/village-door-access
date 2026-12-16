@@ -5,6 +5,7 @@ import {
   encodeLocationQr,
   locationQrPath,
   locationVisitUrl,
+  QR_QUIET_ZONE,
   stickerFilename,
 } from "../src/lib/location-qr.ts";
 
@@ -58,4 +59,32 @@ test("encodeLocationQr and locationQrPath produce deterministic square matrices 
   assert.match(pathA1.d, svgModulePath);
   assert.equal(pathA1.d, pathA2.d);
   assert.notEqual(pathA1.d, pathB.d);
+});
+
+test("locationVisitUrl strips extra paths and query params from the origin", () => {
+  const url = locationVisitUrl(
+    "https://acceso.example/admin?tab=codes#section",
+    "00000000-0000-4000-8000-000000000001"
+  );
+  assert.equal(
+    url,
+    "https://acceso.example/?location=00000000-0000-4000-8000-000000000001"
+  );
+});
+
+test("encodeLocationQr surrounds the symbol with a quiet zone of light modules", () => {
+  const { modules, size } = encodeLocationQr(
+    locationVisitUrl(
+      "https://acceso.example",
+      "00000000-0000-4000-8000-000000000001"
+    )
+  );
+  for (let i = 0; i < QR_QUIET_ZONE; i += 1) {
+    assert.ok(modules[i].every((cell) => cell === false));
+    assert.ok(modules[size - 1 - i].every((cell) => cell === false));
+    for (let y = 0; y < size; y += 1) {
+      assert.equal(modules[y][i], false);
+      assert.equal(modules[y][size - 1 - i], false);
+    }
+  }
 });
