@@ -388,27 +388,26 @@ export const rotateCodeImpl = async (input: {
   return rotateAccessCode(location.id);
 };
 
-export const listVisitsImpl = async (input: {
-  locationId: string;
-}): Promise<{ visits: VisitRow[]; todayCount: number; totalCount: number }> => {
-  requireAdmin();
+export const listVisitsRecord = async (
+  locationId: string
+): Promise<{ visits: VisitRow[]; todayCount: number; totalCount: number }> => {
   await purgeExpiredVisits();
   const prisma = getPrisma();
   const rows = await prisma.visit.findMany({
     orderBy: { visitedAt: "desc" },
     take: 150,
-    where: { locationId: input.locationId },
+    where: { locationId },
   });
 
   const today = await prisma.$queryRaw<[{ n: number }]>`
     select count(*)::int as n from visits
-    where location_id = ${input.locationId}
+    where location_id = ${locationId}
       and (visited_at at time zone 'Europe/Madrid')::date
         = (now() at time zone 'Europe/Madrid')::date
   `;
   const lifetime = await prisma.location.findUnique({
     select: { visitCount: true },
-    where: { id: input.locationId },
+    where: { id: locationId },
   });
   return {
     todayCount: today[0]?.n ?? 0,
@@ -421,6 +420,13 @@ export const listVisitsImpl = async (input: {
       visitedAt: toIso(row.visitedAt),
     })),
   };
+};
+
+export const listVisitsImpl = (input: {
+  locationId: string;
+}): Promise<{ visits: VisitRow[]; todayCount: number; totalCount: number }> => {
+  requireAdmin();
+  return listVisitsRecord(input.locationId);
 };
 
 export const listAccessCodesImpl = async (input: {
@@ -443,13 +449,12 @@ export const listAccessCodesImpl = async (input: {
   };
 };
 
-export const createLocationImpl = async (input: {
-  name: string;
-}): Promise<
+export const createLocationRecord = async (
+  rawName: string
+): Promise<
   { ok: true; location: LocationRow } | { ok: false; error: string }
 > => {
-  requireAdmin();
-  const name = parseLocationName(input.name);
+  const name = parseLocationName(rawName);
   if (typeof name !== "string") {
     return { error: name.error, ok: false };
   }
@@ -474,21 +479,29 @@ export const createLocationImpl = async (input: {
   return { location: toLocationRow(ready), ok: true };
 };
 
-export const renameLocationImpl = async (input: {
-  locationId: string;
+export const createLocationImpl = (input: {
   name: string;
 }): Promise<
   { ok: true; location: LocationRow } | { ok: false; error: string }
 > => {
   requireAdmin();
-  const name = parseLocationName(input.name);
+  return createLocationRecord(input.name);
+};
+
+export const renameLocationRecord = async (
+  locationId: string,
+  rawName: string
+): Promise<
+  { ok: true; location: LocationRow } | { ok: false; error: string }
+> => {
+  const name = parseLocationName(rawName);
   if (typeof name !== "string") {
     return { error: name.error, ok: false };
   }
 
   const prisma = getPrisma();
   const clash = await prisma.location.findFirst({
-    where: { id: { not: input.locationId }, name },
+    where: { id: { not: locationId }, name },
   });
   if (clash) {
     return { error: "Ya existe una ubicación con ese nombre.", ok: false };
@@ -497,7 +510,7 @@ export const renameLocationImpl = async (input: {
   try {
     await prisma.location.update({
       data: { name },
-      where: { id: input.locationId },
+      where: { id: locationId },
     });
   } catch (error) {
     if (isPrismaCode(error, "P2025")) {
@@ -508,11 +521,21 @@ export const renameLocationImpl = async (input: {
     }
     throw error;
   }
-  const row = await getLocationRecord(input.locationId);
+  const row = await getLocationRecord(locationId);
   if (!row) {
     return { error: "Esa ubicación no existe.", ok: false };
   }
   return { location: toLocationRow(row), ok: true };
+};
+
+export const renameLocationImpl = (input: {
+  locationId: string;
+  name: string;
+}): Promise<
+  { ok: true; location: LocationRow } | { ok: false; error: string }
+> => {
+  requireAdmin();
+  return renameLocationRecord(input.locationId, input.name);
 };
 
 export const archiveLocationRecord = async (
@@ -548,14 +571,13 @@ export const archiveLocationImpl = (input: {
   return archiveLocationRecord(input.locationId);
 };
 
-export const restoreLocationImpl = async (input: {
-  locationId: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> => {
-  requireAdmin();
+export const restoreLocationRecord = async (
+  locationId: string
+): Promise<{ ok: true } | { ok: false; error: string }> => {
   try {
     await getPrisma().location.update({
       data: { archivedAt: null },
-      where: { id: input.locationId },
+      where: { id: locationId },
     });
   } catch (error) {
     if (isPrismaCode(error, "P2025")) {
@@ -564,4 +586,11 @@ export const restoreLocationImpl = async (input: {
     throw error;
   }
   return { ok: true };
+};
+
+export const restoreLocationImpl = (input: {
+  locationId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> => {
+  requireAdmin();
+  return restoreLocationRecord(input.locationId);
 };
