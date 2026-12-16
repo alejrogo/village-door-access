@@ -7,7 +7,9 @@ import ts from "typescript";
 
 /**
  * @typedef {{ file: string; line: number; message: string }} LintGuardViolation
- * @typedef {{ fns: Map<string, ts.FunctionLikeDeclaration>; vars: Map<string, ts.Expression> }} ScopeBindings
+ * @typedef {{ env: ScopeBindings; expr: ts.Expression }} BoundVar
+ * @typedef {{ env: ScopeBindings; fn: ts.FunctionLikeDeclaration }} BoundFn
+ * @typedef {{ fns: Map<string, BoundFn>; vars: Map<string, BoundVar> }} ScopeBindings
  * @typedef {{ bindings: ScopeBindings; expr: ts.Expression }} ResolvedExpression
  * @typedef {{ baseName: string; ext: string; fullPath: string; relPath: string }} WalkedFile
  */
@@ -240,43 +242,96 @@ const astHelpers = {
   },
 
   /**
-   * @param {ts.SourceFile} sourceFile - Parsed config file.
-   * @returns {ScopeBindings} Collected variable and function bindings.
+   * @param {ts.Node} node - Candidate AST node.
+   * @returns {node is ts.FunctionLikeDeclaration} True when node introduces a nested function scope.
    */
-  collectBindings: (sourceFile) => {
-    /** @type {Map<string, ts.Expression>} */
-    const vars = new Map();
-    /** @type {Map<string, ts.FunctionLikeDeclaration>} */
-    const fns = new Map();
+  isFunctionScope: (node) =>
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    ts.isConstructorDeclaration(node),
+
+  /**
+   * @param {ts.Node} scopeRoot - SourceFile or function body block.
+   * @param {ScopeBindings} [parentBindings] - Enclosing lexical bindings.
+   * @returns {ScopeBindings} Collected lexical variable and function bindings.
+   */
+  collectScopeBindings: (scopeRoot, parentBindings) => {
+    /** @type {ScopeBindings} */
+    const env = {
+      fns: new Map(parentBindings?.fns),
+      vars: new Map(parentBindings?.vars),
+    };
 
     const walker = {
       /**
        * @param {ts.Node} node - Current AST node.
-       * @returns {void} Visits subtree for bindings.
+       * @returns {void} Visits lexical scope without entering nested functions.
        */
       visit: (node) => {
+        if (node !== scopeRoot && astHelpers.isFunctionScope(node)) {
+          if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
+            env.fns.set(node.name.text, { env, fn: node });
+            env.vars.delete(node.name.text);
+          }
+          return;
+        }
+
         if (
           ts.isVariableDeclaration(node) &&
           ts.isIdentifier(node.name) &&
           node.initializer !== undefined
         ) {
-          vars.set(node.name.text, node.initializer);
+          env.vars.set(node.name.text, { env, expr: node.initializer });
           const unwrapped = astHelpers.unwrapExpression(node.initializer);
           if (
             ts.isArrowFunction(unwrapped) ||
             ts.isFunctionExpression(unwrapped)
           ) {
-            fns.set(node.name.text, unwrapped);
+            env.fns.set(node.name.text, { env, fn: unwrapped });
+          } else {
+            env.fns.delete(node.name.text);
           }
-        } else if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
-          fns.set(node.name.text, node);
         }
         ts.forEachChild(node, walker.visit);
       },
     };
 
-    walker.visit(sourceFile);
-    return { fns, vars };
+    walker.visit(scopeRoot);
+    return env;
+  },
+
+  /**
+   * @param {ts.FunctionLikeDeclaration} fnNode - Function or arrow node.
+   * @param {ScopeBindings} env - Environment active at function entry.
+   * @returns {ScopeBindings} Lexical environment for the function body.
+   */
+  createFunctionBodyBindings: (fnNode, env) =>
+    fnNode.body !== undefined && ts.isBlock(fnNode.body)
+      ? astHelpers.collectScopeBindings(fnNode.body, env)
+      : env,
+
+  /**
+   * @param {ts.FunctionLikeDeclaration} fnNode - Function or arrow node.
+   * @param {ScopeBindings} parentBindings - Enclosing lexical bindings.
+   * @returns {ScopeBindings} Lexical bindings inside fnNode with params shadowing outer names.
+   */
+  createLexicalFunctionBindings: (fnNode, parentBindings) => {
+    /** @type {ScopeBindings} */
+    const paramCleared = {
+      fns: new Map(parentBindings.fns),
+      vars: new Map(parentBindings.vars),
+    };
+    for (const param of fnNode.parameters) {
+      if (ts.isIdentifier(param.name)) {
+        paramCleared.vars.delete(param.name.text);
+        paramCleared.fns.delete(param.name.text);
+      }
+    }
+    return astHelpers.createFunctionBodyBindings(fnNode, paramCleared);
   },
 
   /**
@@ -299,12 +354,7 @@ const astHelpers = {
        * @returns {void} Collects direct return statements.
        */
       visit: (node) => {
-        if (
-          node !== fnNode &&
-          (ts.isFunctionDeclaration(node) ||
-            ts.isFunctionExpression(node) ||
-            ts.isArrowFunction(node))
-        ) {
+        if (node !== fnNode && astHelpers.isFunctionScope(node)) {
           return;
         }
         if (ts.isReturnStatement(node) && node.expression !== undefined) {
@@ -319,28 +369,52 @@ const astHelpers = {
   },
 
   /**
-   * @param {ts.FunctionLikeDeclaration} fnNode - Target function.
+   * @param {BoundFn} fnEntry - Target function and its lexical defining scope.
    * @param {ts.NodeArray<ts.Expression>} args - Call arguments.
-   * @param {ScopeBindings} bindings - Outer scope bindings.
-   * @returns {ScopeBindings} Scope bindings overlaid with call arguments.
+   * @param {ScopeBindings} callerBindings - Caller scope bindings.
+   * @returns {ScopeBindings} Lexical bindings overlaid with call arguments.
    */
-  withCallParamBindings: (fnNode, args, bindings) => {
-    if (fnNode.parameters.length === 0 || args.length === 0) {
-      return bindings;
+  withCallParamBindings: (fnEntry, args, callerBindings) => {
+    if (fnEntry.fn.parameters.length === 0) {
+      return fnEntry.env;
     }
-    const nextVars = new Map(bindings.vars);
-    for (let i = 0; i < fnNode.parameters.length; i += 1) {
-      const param = fnNode.parameters[i];
+    const nextVars = new Map(fnEntry.env.vars);
+    const nextFns = new Map(fnEntry.env.fns);
+    for (let i = 0; i < fnEntry.fn.parameters.length; i += 1) {
+      const param = fnEntry.fn.parameters[i];
+      if (param === undefined || !ts.isIdentifier(param.name)) {
+        continue;
+      }
+      const paramName = param.name.text;
       const arg = args[i];
-      if (
-        param !== undefined &&
-        ts.isIdentifier(param.name) &&
-        arg !== undefined
-      ) {
-        nextVars.set(param.name.text, arg);
+      /** @type {BoundVar | undefined} */
+      let bound;
+      if (arg !== undefined) {
+        bound = { env: callerBindings, expr: arg };
+      } else if (param.initializer !== undefined) {
+        bound = { env: fnEntry.env, expr: param.initializer };
+      }
+      if (bound === undefined) {
+        nextVars.delete(paramName);
+        nextFns.delete(paramName);
+        continue;
+      }
+      nextVars.set(paramName, bound);
+      const unwrapped = astHelpers.unwrapExpression(bound.expr);
+      if (ts.isArrowFunction(unwrapped) || ts.isFunctionExpression(unwrapped)) {
+        nextFns.set(paramName, { env: bound.env, fn: unwrapped });
+      } else if (ts.isIdentifier(unwrapped)) {
+        const passedFn = bound.env.fns.get(unwrapped.text);
+        if (passedFn === undefined) {
+          nextFns.delete(paramName);
+        } else {
+          nextFns.set(paramName, passedFn);
+        }
+      } else {
+        nextFns.delete(paramName);
       }
     }
-    return { fns: bindings.fns, vars: nextVars };
+    return { fns: nextFns, vars: nextVars };
   },
 
   /**
@@ -387,30 +461,75 @@ const astHelpers = {
   },
 
   /**
-   * @param {ts.Expression} expr - Expression to resolve.
-   * @param {ScopeBindings} bindings - Current scope bindings.
-   * @param {ReadonlySet<string>} seen - Visited identifier keys.
+   * @param {ts.CallExpression} callExpr - Call expression to resolve.
+   * @param {ScopeBindings} bindings - Caller scope bindings.
+   * @param {ReadonlySet<ts.Node>} seenNodes - Visited AST nodes for cycle detection.
    * @returns {ResolvedExpression[]} Resolved candidate expressions.
    */
-  resolveExpressions: (expr, bindings, seen = new Set()) => {
+  resolveCallExpression: (callExpr, bindings, seenNodes) => {
+    const [firstArg] = callExpr.arguments;
+    if (astHelpers.isDefineConfigCall(callExpr) && firstArg !== undefined) {
+      return astHelpers.resolveExpressions(firstArg, bindings, seenNodes);
+    }
+    if (astHelpers.isObjectAssignCall(callExpr)) {
+      return callExpr.arguments.flatMap((arg) =>
+        astHelpers.resolveExpressions(arg, bindings, seenNodes)
+      );
+    }
+    const callee = astHelpers.unwrapExpression(callExpr.expression);
+    if (ts.isIdentifier(callee)) {
+      const fnEntry = bindings.fns.get(callee.text);
+      if (fnEntry !== undefined && !seenNodes.has(fnEntry.fn)) {
+        const nextSeen = new Set([...seenNodes, fnEntry.fn]);
+        const paramEnv = astHelpers.withCallParamBindings(
+          fnEntry,
+          callExpr.arguments,
+          bindings
+        );
+        const bodyEnv = astHelpers.createFunctionBodyBindings(
+          fnEntry.fn,
+          paramEnv
+        );
+        return astHelpers
+          .collectFunctionReturns(fnEntry.fn)
+          .flatMap((ret) =>
+            astHelpers.resolveExpressions(ret, bodyEnv, nextSeen)
+          );
+      }
+    }
+    return [{ bindings, expr: callExpr }];
+  },
+
+  /**
+   * @param {ts.Expression} expr - Expression to resolve.
+   * @param {ScopeBindings} bindings - Current scope bindings.
+   * @param {ReadonlySet<ts.Node>} seenNodes - Visited AST nodes for cycle detection.
+   * @returns {ResolvedExpression[]} Resolved candidate expressions.
+   */
+  resolveExpressions: (expr, bindings, seenNodes = new Set()) => {
     const unwrapped = astHelpers.unwrapExpression(expr);
 
     if (ts.isIdentifier(unwrapped)) {
-      if (seen.has(unwrapped.text)) {
-        return [{ bindings, expr: unwrapped }];
-      }
       const bound = bindings.vars.get(unwrapped.text);
-      if (bound === undefined) {
+      if (bound === undefined || seenNodes.has(bound.expr)) {
         return [{ bindings, expr: unwrapped }];
       }
-      const nextSeen = new Set([...seen, unwrapped.text]);
-      return astHelpers.resolveExpressions(bound, bindings, nextSeen);
+      const nextSeen = new Set([...seenNodes, bound.expr]);
+      return astHelpers.resolveExpressions(bound.expr, bound.env, nextSeen);
     }
 
     if (ts.isConditionalExpression(unwrapped)) {
       return [
-        ...astHelpers.resolveExpressions(unwrapped.whenTrue, bindings, seen),
-        ...astHelpers.resolveExpressions(unwrapped.whenFalse, bindings, seen),
+        ...astHelpers.resolveExpressions(
+          unwrapped.whenTrue,
+          bindings,
+          seenNodes
+        ),
+        ...astHelpers.resolveExpressions(
+          unwrapped.whenFalse,
+          bindings,
+          seenNodes
+        ),
       ];
     }
 
@@ -420,38 +539,13 @@ const astHelpers = {
         unwrapped.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
     ) {
       return [
-        ...astHelpers.resolveExpressions(unwrapped.left, bindings, seen),
-        ...astHelpers.resolveExpressions(unwrapped.right, bindings, seen),
+        ...astHelpers.resolveExpressions(unwrapped.left, bindings, seenNodes),
+        ...astHelpers.resolveExpressions(unwrapped.right, bindings, seenNodes),
       ];
     }
 
     if (ts.isCallExpression(unwrapped)) {
-      const [firstArg] = unwrapped.arguments;
-      if (astHelpers.isDefineConfigCall(unwrapped) && firstArg !== undefined) {
-        return astHelpers.resolveExpressions(firstArg, bindings, seen);
-      }
-      if (astHelpers.isObjectAssignCall(unwrapped)) {
-        return unwrapped.arguments.flatMap((arg) =>
-          astHelpers.resolveExpressions(arg, bindings, seen)
-        );
-      }
-      const callee = astHelpers.unwrapExpression(unwrapped.expression);
-      if (ts.isIdentifier(callee) && !seen.has(`fn:${callee.text}`)) {
-        const fnNode = bindings.fns.get(callee.text);
-        if (fnNode !== undefined) {
-          const nextSeen = new Set([...seen, `fn:${callee.text}`]);
-          const callBindings = astHelpers.withCallParamBindings(
-            fnNode,
-            unwrapped.arguments,
-            bindings
-          );
-          return astHelpers
-            .collectFunctionReturns(fnNode)
-            .flatMap((ret) =>
-              astHelpers.resolveExpressions(ret, callBindings, nextSeen)
-            );
-        }
-      }
+      return astHelpers.resolveCallExpression(unwrapped, bindings, seenNodes);
     }
 
     return [{ bindings, expr: unwrapped }];
@@ -589,7 +683,7 @@ const oxlintGuard = {
     const isJson =
       relativeFile.endsWith(".json") || relativeFile.endsWith(".jsonc");
     const sourceFile = textHelpers.parseConfigSource(relativeFile, content);
-    const rootBindings = astHelpers.collectBindings(sourceFile);
+    const rootBindings = astHelpers.collectScopeBindings(sourceFile);
     /** @type {LintGuardViolation[]} */
     const violations = [];
     /** @type {Set<string>} */
@@ -681,8 +775,15 @@ const oxlintGuard = {
         if (!(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
           return;
         }
+        const cbBindings = astHelpers.createLexicalFunctionBindings(
+          cb,
+          bindings
+        );
         for (const ret of astHelpers.collectFunctionReturns(cb)) {
-          for (const pairItem of astHelpers.resolveExpressions(ret, bindings)) {
+          for (const pairItem of astHelpers.resolveExpressions(
+            ret,
+            cbBindings
+          )) {
             if (ts.isArrayLiteralExpression(pairItem.expr)) {
               checker.inspectFromEntriesPair(
                 pairItem.expr,
@@ -880,10 +981,14 @@ const oxlintGuard = {
             if (mapCallback !== undefined) {
               const cb = astHelpers.unwrapExpression(mapCallback);
               if (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) {
+                const cbBindings = astHelpers.createLexicalFunctionBindings(
+                  cb,
+                  resolved.bindings
+                );
                 for (const ret of astHelpers.collectFunctionReturns(cb)) {
                   checker.inspectConfigCollection(
                     ret,
-                    resolved.bindings,
+                    cbBindings,
                     visitedConfigs
                   );
                 }
@@ -895,21 +1000,36 @@ const oxlintGuard = {
 
       /**
        * @param {ts.Node} node - Current AST node.
+       * @param {ScopeBindings} bindings - Lexical bindings at node.
        * @returns {void} Visits AST for rules, categories, overrides, extends, and recommended.
        */
-      visit: (node) => {
+      visit: (node, bindings) => {
+        if (astHelpers.isFunctionScope(node)) {
+          for (const param of node.parameters) {
+            if (param.initializer !== undefined) {
+              checker.visit(param.initializer, bindings);
+            }
+          }
+          if (node.body !== undefined) {
+            checker.visit(
+              node.body,
+              astHelpers.createLexicalFunctionBindings(node, bindings)
+            );
+          }
+          return;
+        }
         if (
           ts.isPropertyAssignment(node) ||
           ts.isShorthandPropertyAssignment(node)
         ) {
-          const entry = astHelpers.readPropEntry(node, rootBindings);
+          const entry = astHelpers.readPropEntry(node, bindings);
           if (entry !== undefined) {
             if (entry.name === "rules" || entry.name === "categories") {
-              checker.inspectRuleTarget(entry.value, rootBindings, new Set());
+              checker.inspectRuleTarget(entry.value, bindings, new Set());
             } else if (entry.name === "recommended") {
               for (const resolved of astHelpers.resolveExpressions(
                 entry.value,
-                rootBindings
+                bindings
               )) {
                 if (resolved.expr.kind === ts.SyntaxKind.FalseKeyword) {
                   checker.addViolation(
@@ -919,15 +1039,13 @@ const oxlintGuard = {
                 }
               }
             } else if (entry.name === "overrides" || entry.name === "extends") {
-              checker.inspectConfigCollection(
-                entry.value,
-                rootBindings,
-                new Set()
-              );
+              checker.inspectConfigCollection(entry.value, bindings, new Set());
             }
           }
         }
-        ts.forEachChild(node, checker.visit);
+        ts.forEachChild(node, (child) => {
+          checker.visit(child, bindings);
+        });
       },
     };
 
@@ -938,7 +1056,7 @@ const oxlintGuard = {
       checker.inspectConfigCollection(rootExpr, rootBindings, new Set());
     }
 
-    checker.visit(sourceFile);
+    checker.visit(sourceFile, rootBindings);
     return violations;
   },
 };
@@ -981,7 +1099,7 @@ const oxfmtGuard = {
     const isJson =
       relativeFile.endsWith(".json") || relativeFile.endsWith(".jsonc");
     const sourceFile = textHelpers.parseConfigSource(relativeFile, content);
-    const rootBindings = astHelpers.collectBindings(sourceFile);
+    const rootBindings = astHelpers.collectScopeBindings(sourceFile);
     /** @type {LintGuardViolation[]} */
     const violations = [];
     /** @type {Set<string>} */
@@ -1102,12 +1220,12 @@ const oxfmtGuard = {
             if (mapCallback !== undefined) {
               const cb = astHelpers.unwrapExpression(mapCallback);
               if (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) {
+                const cbBindings = astHelpers.createLexicalFunctionBindings(
+                  cb,
+                  resolved.bindings
+                );
                 for (const ret of astHelpers.collectFunctionReturns(cb)) {
-                  checker.inspectOverrideEntry(
-                    ret,
-                    resolved.bindings,
-                    visitedObjects
-                  );
+                  checker.inspectOverrideEntry(ret, cbBindings, visitedObjects);
                 }
               }
             }
@@ -1639,7 +1757,7 @@ const fsHelpers = {
     for (const entry of entries) {
       const fullPath = path.join(currentDir, entry.name);
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) {
+        if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith(".next-")) {
           fsHelpers.walkFiles(rootDir, fullPath, results);
         }
         continue;

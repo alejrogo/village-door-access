@@ -46,7 +46,7 @@ const fixture = {
   },
 };
 
-describe("checkLintGuard", () => {
+await describe("checkLintGuard", async () => {
   afterEach(() => {
     while (tempDirs.length > 0) {
       const dir = tempDirs.pop();
@@ -56,7 +56,7 @@ describe("checkLintGuard", () => {
     }
   });
 
-  it("reports a violation when no oxlint config exists", () => {
+  await it("reports a violation when no oxlint config exists", () => {
     const dir = fixture.createTempRepo({
       "src/index.ts": "export const value = 1;\n",
     });
@@ -68,7 +68,7 @@ describe("checkLintGuard", () => {
     assert.equal(violations[0]?.line, 1);
   });
 
-  it("passes on clean error-only oxlint and oxfmt configs", () => {
+  await it("passes on clean error-only oxlint and oxfmt configs", () => {
     const dir = fixture.createTempRepo({
       "oxfmt.config.mts": [
         'import { defineConfig } from "oxfmt";',
@@ -89,7 +89,7 @@ describe("checkLintGuard", () => {
     assert.deepEqual(checkLintGuard(dir), []);
   });
 
-  it("rejects disabled or downgraded oxlint rules across rules, categories, and overrides", () => {
+  await it("rejects disabled or downgraded oxlint rules across rules, categories, and overrides", () => {
     const dir = fixture.createTempRepo({
       "oxlint.config.mts": [
         'import { defineConfig } from "oxlint";',
@@ -124,7 +124,7 @@ describe("checkLintGuard", () => {
     );
   });
 
-  it("resolves oxlint bindings, spreads, helper calls, and mapped overrides", () => {
+  await it("resolves oxlint bindings, spreads, helper calls, and mapped overrides", () => {
     const dir = fixture.createTempRepo({
       "oxlint.config.mts": [
         'import { defineConfig } from "oxlint";',
@@ -156,7 +156,91 @@ describe("checkLintGuard", () => {
     );
   });
 
-  it("checks nested workspace oxlint configs, JSONC configs, and rejects baseline files", () => {
+  await it("resolves same-name helper parameters, nested forwarding, and default initializers", () => {
+    const dir = fixture.createTempRepo({
+      "oxfmt.config.mts": [
+        "const wrap = (cfg) => ({ ...cfg });",
+        "const pass = (cfg) => cfg;",
+        "const cfg = { semi: false };",
+        "export default wrap(pass(cfg));",
+        "",
+      ].join("\n"),
+      "oxlint.config.mts": [
+        'import { defineConfig } from "oxlint";',
+        "const wrap = (cfg) => ({ ...cfg });",
+        "const pass = (cfg) => cfg;",
+        'const defaultRules = { "no-alert": "warn" };',
+        "const withDefaults = (rules = defaultRules) => ({ ...rules });",
+        'const cfg = { eqeqeq: "off" };',
+        "export default defineConfig({",
+        "  rules: { ...wrap(pass(cfg)), ...withDefaults() },",
+        "});",
+        "",
+      ].join("\n"),
+    });
+
+    const violations = checkLintGuard(dir);
+
+    assert.deepEqual(
+      violations.map((item) => `${item.file}:${String(item.line)}`),
+      ["oxfmt.config.mts:3", "oxlint.config.mts:4", "oxlint.config.mts:6"]
+    );
+  });
+
+  await it("isolates lexical helper scopes so inner locals neither hide nor clobber outer bindings", () => {
+    const dirtyDir = fixture.createTempRepo({
+      "oxfmt.config.mts": [
+        "const cfg = { semi: false };",
+        "function unrelatedHelper() {",
+        "  const cfg = { semi: true };",
+        "  return cfg;",
+        "}",
+        "export default cfg;",
+        "",
+      ].join("\n"),
+      "oxlint.config.mts": [
+        'import { defineConfig } from "oxlint";',
+        'const base = { eqeqeq: "off" };',
+        "function unrelatedHelper() {",
+        "  const base = {};",
+        "  return base;",
+        "}",
+        "export default defineConfig({ rules: base });",
+        "",
+      ].join("\n"),
+    });
+    const cleanDir = fixture.createTempRepo({
+      "oxfmt.config.mts": [
+        "const cfg = { semi: true };",
+        "function uncalledHelper() {",
+        "  const cfg = { semi: false };",
+        "  return cfg;",
+        "}",
+        "export default cfg;",
+        "",
+      ].join("\n"),
+      "oxlint.config.mts": [
+        'import { defineConfig } from "oxlint";',
+        'const base = { eqeqeq: "error" };',
+        "function uncalledHelper() {",
+        '  const base = { eqeqeq: "off" };',
+        "  return base;",
+        "}",
+        "export default defineConfig({ rules: base });",
+        "",
+      ].join("\n"),
+    });
+
+    assert.deepEqual(
+      checkLintGuard(dirtyDir).map(
+        (item) => `${item.file}:${String(item.line)}`
+      ),
+      ["oxfmt.config.mts:1", "oxlint.config.mts:2"]
+    );
+    assert.deepEqual(checkLintGuard(cleanDir), []);
+  });
+
+  await it("checks nested workspace oxlint configs, JSONC configs, and rejects baseline files", () => {
     const dir = fixture.createTempRepo({
       "apps/web/oxlint.config.ts":
         'export default { rules: { "no-console": "off" } };\n',
@@ -183,7 +267,7 @@ describe("checkLintGuard", () => {
     );
   });
 
-  it("rejects disabled oxfmt formatting/sorting keys and catch-all ignorePatterns", () => {
+  await it("rejects disabled oxfmt formatting/sorting keys and catch-all ignorePatterns", () => {
     const dir = fixture.createTempRepo({
       "oxfmt.config.mts": [
         "const disabled = false;",
@@ -221,7 +305,7 @@ describe("checkLintGuard", () => {
     );
   });
 
-  it("checks JSON oxfmt configs including overrides options", () => {
+  await it("checks JSON oxfmt configs including overrides options", () => {
     const dir = fixture.createTempRepo({
       ".oxfmtrc.json": JSON.stringify(
         {
@@ -244,7 +328,7 @@ describe("checkLintGuard", () => {
     );
   });
 
-  it("flags inline disable and rule-config comments across JS, TS, JSX, TSX, CSS, SCSS, HTML, MD, and MDX", () => {
+  await it("flags inline disable and rule-config comments across JS, TS, JSX, TSX, CSS, SCSS, HTML, MD, and MDX", () => {
     const dir = fixture.createTempRepo({
       "app/component.tsx": [
         "export function View(props: { label: string }) {",
@@ -303,7 +387,7 @@ describe("checkLintGuard", () => {
     );
   });
 
-  it("ignores disable text inside strings, regexes, JSX text, CSS strings, markdown fences, and inline code", () => {
+  await it("ignores disable text inside strings, regexes, JSX text, CSS strings, markdown fences, and inline code", () => {
     const dir = fixture.createTempRepo({
       "app/safe.tsx": [
         "const pattern = /oxlint-disable/u;",
@@ -342,10 +426,12 @@ describe("checkLintGuard", () => {
     assert.deepEqual(checkLintGuard(dir), []);
   });
 
-  it("skips ignored directories and generated or vendored inline-check paths", () => {
+  await it("skips ignored directories and generated or vendored inline-check paths", () => {
     const dir = fixture.createTempRepo({
+      ".next-e2e/server/chunk.js": "// eslint-disable\n",
       "app/(payload)/admin/page.tsx":
         "// oxlint-disable\nexport const a = 1;\n",
+      "apps/web/.next-verify/server/chunk.js": "// oxlint-disable\n",
       "chrome/tech-db.js": "// eslint-disable\nexport const b = 1;\n",
       "dist/bundle.js": "// oxlint-disable\n",
       "node_modules/pkg/index.js": "// eslint-disable\n",
@@ -360,7 +446,7 @@ describe("checkLintGuard", () => {
     assert.deepEqual(checkLintGuard(dir), []);
   });
 
-  it("exits 0 on a clean repo and 1 with stderr output on a dirty repo via CLI", () => {
+  await it("exits 0 on a clean repo and 1 with stderr output on a dirty repo via CLI", () => {
     const cleanDir = fixture.createTempRepo({
       "oxlint.config.mts": CLEAN_OXLINT_CONFIG,
       "src/ok.ts": "export const ok = true;\n",
