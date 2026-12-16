@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { afterEach, test } from "node:test";
 
 import {
@@ -6,6 +7,7 @@ import {
   isDemoPassword,
   issueAdminToken,
   passwordsMatch,
+  readSubmittedPassword,
   SESSION_HOURS,
   sessionSecret,
   signAdminToken,
@@ -88,6 +90,43 @@ test("verifyAdminToken rejects expired, tampered, wrong-version, malformed, and 
   );
   assert.equal(verifyAdminToken("only-two.parts", password, secret), false);
   assert.equal(verifyAdminToken("v2..mac", password, secret), false);
+  assert.equal(
+    verifyAdminToken(`v2.${futureExp}.short`, password, secret),
+    false
+  );
+});
+
+test("readSubmittedPassword normalizes valid input and returns an error for invalid lengths", () => {
+  assert.equal(readSubmittedPassword("acceso1a"), "acceso1a");
+  assert.equal(readSubmittedPassword("ａｃｃｅｓｏ１ａ"), "acceso1a");
+
+  const tooShort = readSubmittedPassword("short");
+  assert.equal(typeof tooShort, "object");
+  assert.ok("error" in tooShort);
+
+  const tooLong = readSubmittedPassword("a".repeat(129));
+  assert.equal(typeof tooLong, "object");
+  assert.ok("error" in tooLong);
+});
+
+test("admin-session-token fails loud at import when ADMIN_PASSWORD is set without ADMIN_SESSION_SECRET", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--import",
+      "./scripts/register-alias.mjs",
+      "--input-type=module",
+      "-e",
+      'import "./src/lib/admin-session-token.ts";',
+    ],
+    {
+      encoding: "utf-8",
+      env: { ADMIN_PASSWORD: "operator1" },
+    }
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr ?? "", missingSessionSecret);
 });
 
 test("passwordsMatch compares equal and unequal Passwords safely", () => {

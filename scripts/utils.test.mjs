@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatDateTime, formatShortDateTime } from "../src/lib/utils.ts";
+import { cn, formatDateTime, formatShortDateTime } from "../src/lib/utils.ts";
 
 test("formatDateTime formats UTC timestamps in Europe/Madrid (Spanish)", () => {
   const summer = formatDateTime("2026-06-15T10:30:00.000Z");
@@ -26,4 +26,9 @@ test("formatShortDateTime formats short Spanish date and time in Europe/Madrid",
 test("date formatters return unparseable strings unchanged", () => {
   assert.equal(formatDateTime("not-a-date"), "not-a-date");
   assert.equal(formatShortDateTime("not-a-date"), "not-a-date");
+});
+
+test("cn drops falsy entries and resolves conflicting Tailwind classes", () => {
+  assert.equal(cn("px-2", false, undefined, "py-1"), "px-2 py-1");
+  assert.equal(cn("px-2 py-1", "px-4"), "py-1 px-4");
 });
