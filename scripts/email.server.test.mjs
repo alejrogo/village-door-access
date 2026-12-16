@@ -104,6 +104,33 @@ test("sendVisitEmail posts the Visit Notice payload and honors NOTIFY_FROM", asy
   assert.match(payload.text, /Código usado: 4821/u);
 });
 
+test("sendVisitEmail uses the default sender when NOTIFY_FROM is unset", async () => {
+  process.env.NOTIFY_EMAIL = "operador@example.com";
+  process.env.RESEND_API_KEY = "re_test_key";
+  delete process.env.NOTIFY_FROM;
+  const originalFetch = globalThis.fetch;
+  let capturedBody = "";
+  globalThis.fetch = (_url, init) => {
+    capturedBody = init.body;
+    return Response.json({ id: "email_2" }, { status: 200 });
+  };
+
+  let result;
+  try {
+    result = await sendVisitEmail({
+      code: "1234",
+      locationName: "Acceso 1",
+      name: "Ana",
+      visitedAt: "2026-06-15T10:30:00.000Z",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.deepEqual(result, { sent: true });
+  assert.equal(JSON.parse(capturedBody).from, "Acceso <acceso@localhost>");
+});
+
 test("failed Notice stores only the Resend status, not the response body", async () => {
   process.env.NOTIFY_EMAIL = "operador@example.com";
   process.env.RESEND_API_KEY = "re_test_key";

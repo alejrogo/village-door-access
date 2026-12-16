@@ -373,12 +373,11 @@ export const adminLogoutImpl = () => {
   return { ok: true as const };
 };
 
-export const rotateCodeImpl = async (input: {
-  locationId: string;
-}): Promise<{ code: string; rotatedAt: string }> => {
-  requireAdmin();
+export const rotateLocationCodeRecord = async (
+  locationId: string
+): Promise<{ code: string; rotatedAt: string }> => {
   await ensureLocations();
-  const location = await getLocationRecord(input.locationId);
+  const location = await getLocationRecord(locationId);
   if (!location) {
     throw new Error("Esa ubicación no existe.");
   }
@@ -386,6 +385,13 @@ export const rotateCodeImpl = async (input: {
     throw new Error("Restaura la ubicación antes de rotar el código.");
   }
   return rotateAccessCode(location.id);
+};
+
+export const rotateCodeImpl = (input: {
+  locationId: string;
+}): Promise<{ code: string; rotatedAt: string }> => {
+  requireAdmin();
+  return rotateLocationCodeRecord(input.locationId);
 };
 
 export const listVisitsRecord = async (
@@ -429,15 +435,14 @@ export const listVisitsImpl = (input: {
   return listVisitsRecord(input.locationId);
 };
 
-export const listAccessCodesImpl = async (input: {
-  locationId: string;
-}): Promise<{ codes: AccessCodeRow[] }> => {
-  requireAdmin();
+export const listAccessCodesRecord = async (
+  locationId: string
+): Promise<{ codes: AccessCodeRow[] }> => {
   await ensureLocations();
   const rows = await getPrisma().accessCode.findMany({
     orderBy: { startedAt: "desc" },
     take: 80,
-    where: { locationId: input.locationId },
+    where: { locationId },
   });
   return {
     codes: rows.map((row) => ({
@@ -447,6 +452,13 @@ export const listAccessCodesImpl = async (input: {
       startedAt: toIso(row.startedAt),
     })),
   };
+};
+
+export const listAccessCodesImpl = (input: {
+  locationId: string;
+}): Promise<{ codes: AccessCodeRow[] }> => {
+  requireAdmin();
+  return listAccessCodesRecord(input.locationId);
 };
 
 export const createLocationRecord = async (

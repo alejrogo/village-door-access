@@ -35,7 +35,7 @@ const IGNORED_DIRS = new Set([
 const GENERATED_FILE_PATTERN =
   /(?:^|\/)src\/generated\/|\.(?:gen|generated)\.[^/]+$/u;
 
-const SCANNED_FILE_PATTERN = /\.(?:[cm]?[jt]sx?|css|html)$/u;
+const SCANNED_FILE_PATTERN = /\.(?:[cm]?[jt]sx?|css|html|mdx?)$/u;
 const JS_TS_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/u;
 const NON_JS_COMMENT_PATTERN = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/gu;
 

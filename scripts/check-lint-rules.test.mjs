@@ -120,10 +120,12 @@ test("ignores directive text inside string literals and regexes", () => {
   assert.deepEqual(checkInlineDisables("scripts/tool.mjs", jsSource), []);
 });
 
-test("flags inline ignore comments in CSS files", () => {
+test("flags inline ignore comments in CSS and Markdown files", () => {
   const cssSource = "/* oxfmt-ignore */\n.box { color: red; }\n";
-  const violations = checkInlineDisables("src/styles.css", cssSource);
-  assert.equal(violations.length, 1);
+  assert.equal(checkInlineDisables("src/styles.css", cssSource).length, 1);
+
+  const mdSource = "<!-- prettier-ignore -->\n# Heading\n";
+  assert.equal(checkInlineDisables("README.md", mdSource).length, 1);
 });
 
 test("checkRepoLintRules passes on a clean repo and skips generated files", () => {

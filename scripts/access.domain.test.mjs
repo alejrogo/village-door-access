@@ -4,15 +4,18 @@ import { test } from "node:test";
 
 import { FIRST_LOCATION_ID } from "../src/lib/access.rules.ts";
 import {
+  adminLoginImpl,
   archiveLocationRecord,
   createLocationRecord,
   getPublicStateImpl,
+  listAccessCodesRecord,
   listVisitsRecord,
   purgeExpiredVisits,
   registerVisitImpl,
   renameLocationRecord,
   restoreLocationRecord,
   rotateAccessCode,
+  rotateLocationCodeRecord,
 } from "../src/lib/access.server.ts";
 import { getPrisma } from "../src/lib/db.ts";
 
@@ -103,9 +106,7 @@ test("archiveLocationRecord refuses the last remaining active Location", async (
 
     const first = await archiveLocationRecord(FIRST_LOCATION_ID);
     assert.equal(first.ok, false);
-    if (!first.ok) {
-      assert.match(first.error, lastLocationError);
-    }
+    assert.match(first.error, lastLocationError);
     const stillActive = await prisma.location.count({
       where: { archivedAt: null, id: FIRST_LOCATION_ID },
     });
@@ -155,10 +156,8 @@ test("registerVisitImpl persists the Visit and increments Visit count before Not
 
   try {
     assert.equal(result.ok, true);
-    if (result.ok) {
-      assert.equal(result.emailSent, false);
-      assert.match(result.code, fourDigits);
-    }
+    assert.equal(result.emailSent, false);
+    assert.match(result.code, fourDigits);
     assert.equal(fetchCalls, 1);
     const rows = await prisma.visit.findMany({
       where: { locationId: FIRST_LOCATION_ID, visitorName: name },
@@ -195,9 +194,7 @@ test("registerVisitImpl records emailSent and resend status errors on the Visit 
       name: okName,
     });
     assert.equal(okResult.ok, true);
-    if (okResult.ok) {
-      assert.equal(okResult.emailSent, true);
-    }
+    assert.equal(okResult.emailSent, true);
 
     globalThis.fetch = () =>
       Response.json({ message: "forbidden" }, { status: 403 });
@@ -206,9 +203,7 @@ test("registerVisitImpl records emailSent and resend status errors on the Visit 
       name: errName,
     });
     assert.equal(errResult.ok, true);
-    if (errResult.ok) {
-      assert.equal(errResult.emailSent, false);
-    }
+    assert.equal(errResult.emailSent, false);
 
     const okRow = await prisma.visit.findFirst({
       where: { locationId: FIRST_LOCATION_ID, visitorName: okName },
@@ -319,9 +314,6 @@ test("a repeated name within 90 seconds at the same Location is one Visit, but c
   const prisma = getPrisma();
   const created = await createLocationRecord(uniqueLabel("Pista"));
   assert.equal(created.ok, true);
-  if (!created.ok) {
-    return;
-  }
   const secondLocationId = created.location.id;
   const name = uniqueLabel("Repetida");
 
@@ -405,21 +397,16 @@ test("opening the Visitor page erases Visit names older than 90 days (RGPD stora
   assert.equal(left, 0);
 });
 
-test("rotateAccessCode issues a 4-digit Access Code and maintains one open Access Code History row", async () => {
+test("rotateAccessCode and listAccessCodesRecord maintain one open Access Code History row and refuse archived or missing Locations", async () => {
   const created = await createLocationRecord(uniqueLabel("Rotacion"));
   assert.equal(created.ok, true);
-  if (!created.ok) {
-    return;
-  }
   const locationId = created.location.id;
   const prisma = getPrisma();
 
   try {
-    const initialHistory = await prisma.accessCode.findMany({
-      where: { locationId },
-    });
-    assert.equal(initialHistory.length, 1);
-    assert.equal(initialHistory[0]?.endedAt, null);
+    const initialHistory = await listAccessCodesRecord(locationId);
+    assert.equal(initialHistory.codes.length, 1);
+    assert.equal(initialHistory.codes[0]?.endedAt, null);
 
     const rotated = await rotateAccessCode(locationId);
     assert.match(rotated.code, fourDigits);
@@ -429,14 +416,23 @@ test("rotateAccessCode issues a 4-digit Access Code and maintains one open Acces
     });
     assert.equal(loc?.currentCode, rotated.code);
 
-    const history = await prisma.accessCode.findMany({
-      orderBy: { startedAt: "desc" },
-      where: { locationId },
-    });
-    assert.equal(history.length, 2);
-    const openRows = history.filter((row) => row.endedAt === null);
+    const history = await listAccessCodesRecord(locationId);
+    assert.equal(history.codes.length, 2);
+    const openRows = history.codes.filter((row) => row.endedAt === null);
     assert.equal(openRows.length, 1);
     assert.equal(openRows[0]?.code, rotated.code);
+    assert.equal(history.codes.filter((row) => row.endedAt !== null).length, 1);
+
+    const archived = await archiveLocationRecord(locationId);
+    assert.equal(archived.ok, true);
+    await assert.rejects(
+      () => rotateLocationCodeRecord(locationId),
+      /Restaura la ubicación/u
+    );
+    await assert.rejects(
+      () => rotateLocationCodeRecord("00000000-0000-4000-8000-999999999999"),
+      /no existe/u
+    );
   } finally {
     await removeTestLocation(locationId);
   }
@@ -448,9 +444,6 @@ test("Location lifecycle: create, rename, archive, reject Visit while archived, 
   const nameB = uniqueLabel("Piscina");
   const createdA = await createLocationRecord(`  ${nameA}  `);
   assert.equal(createdA.ok, true);
-  if (!createdA.ok) {
-    return;
-  }
   const locId = createdA.location.id;
 
   try {
@@ -465,9 +458,7 @@ test("Location lifecycle: create, rename, archive, reject Visit while archived, 
 
     const renamed = await renameLocationRecord(locId, nameB);
     assert.equal(renamed.ok, true);
-    if (renamed.ok) {
-      assert.equal(renamed.location.name, nameB);
-    }
+    assert.equal(renamed.location.name, nameB);
     const renameClash = await renameLocationRecord(locId, "Acceso 1");
     assert.equal(renameClash.ok, false);
     const renameMissing = await renameLocationRecord(
@@ -526,9 +517,6 @@ test("Location lifecycle: create, rename, archive, reject Visit while archived, 
 test("listVisitsRecord separates today Visits from lifetime Visit count after 90-day purge", async () => {
   const created = await createLocationRecord(uniqueLabel("Conteo"));
   assert.equal(created.ok, true);
-  if (!created.ok) {
-    return;
-  }
   const locationId = created.location.id;
   const prisma = getPrisma();
 
@@ -559,4 +547,12 @@ test("listVisitsRecord separates today Visits from lifetime Visit count after 90
   } finally {
     await removeTestLocation(locationId);
   }
+});
+
+test("adminLoginImpl rejects short and incorrect Passwords", () => {
+  const tooShort = adminLoginImpl({ password: "short" });
+  assert.equal(tooShort.ok, false);
+
+  const wrong = adminLoginImpl({ password: "wrong-password-123" });
+  assert.deepEqual(wrong, { error: "Contraseña incorrecta.", ok: false });
 });
