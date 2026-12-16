@@ -26,22 +26,21 @@ import {
   stickerFilename,
 } from "@/lib/location-qr";
 
-function subscribeToPageOrigin(onStoreChange: () => void) {
+const subscribeToPageOrigin = (onStoreChange: () => void) => {
   window.addEventListener("popstate", onStoreChange);
   return () => {
     window.removeEventListener("popstate", onStoreChange);
   };
-}
+};
 
-function usePageOrigin(): string {
-  return useSyncExternalStore(
+const usePageOrigin = (): string =>
+  useSyncExternalStore(
     subscribeToPageOrigin,
     () => window.location.origin,
     () => ""
   );
-}
 
-async function downloadStickerPng(name: string, url: string) {
+const downloadStickerPng = async (name: string, url: string) => {
   if (document.fonts?.ready) {
     await document.fonts.ready;
   }
@@ -119,9 +118,9 @@ async function downloadStickerPng(name: string, url: string) {
     link.click();
     URL.revokeObjectURL(href);
   }, "image/png");
-}
+};
 
-function appendQrSvg(parent: Element, url: string, doc: Document) {
+const appendQrSvg = (parent: Element, url: string, doc: Document) => {
   const { d, size } = locationQrPath(url);
   const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
@@ -136,9 +135,9 @@ function appendQrSvg(parent: Element, url: string, doc: Document) {
   ink.setAttribute("fill", QR_INK);
   svg.append(paper, ink);
   parent.append(svg);
-}
+};
 
-function printSticker(name: string, url: string) {
+const printSticker = (name: string, url: string) => {
   const popup = window.open("", "_blank");
   if (!popup) {
     toast.error("Permite las ventanas emergentes para imprimir.");
@@ -190,50 +189,51 @@ function printSticker(name: string, url: string) {
   appendQrSvg(wrap, url, doc);
   well.append(wrap);
   doc.body.replaceChildren(mark, heading, well);
+  let printed = false;
+  let timer = 0;
   const printNow = () => {
+    if (printed) {
+      return;
+    }
+    printed = true;
+    window.clearTimeout(timer);
     popup.focus();
     popup.print();
     popup.close();
   };
+  timer = window.setTimeout(printNow, 800);
   const waitForFonts = async () => {
-    await Promise.race([
-      doc.fonts?.ready ?? Promise.resolve(),
-      // oxlint-disable-next-line promise/avoid-new -- timeout has no promise of its own
-      new Promise((resolve) => {
-        window.setTimeout(resolve, 800);
-      }),
-    ]);
+    if (doc.fonts?.ready) {
+      await doc.fonts.ready;
+    }
     printNow();
   };
-  waitForFonts().catch(() => {
-    printNow();
-  });
-}
+  waitForFonts().catch(printNow);
+};
 
-function LocationQrImage({ label, url }: { label: string; url: string }) {
+const LocationQrImage = ({ label, url }: { label: string; url: string }) => {
   const { d, size } = locationQrPath(url);
   return (
     <svg
       aria-label={label}
       className="size-48"
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the QR is a drawn path, not a bitmap
-      role="img"
       viewBox={`0 0 ${size} ${size}`}
       xmlns="http://www.w3.org/2000/svg"
     >
+      <title>{label}</title>
       <rect fill={QR_PAPER} height={size} width={size} />
       <path d={d} fill={QR_INK} />
     </svg>
   );
-}
+};
 
-export function LocationQrCard({
+export const LocationQrCard = ({
   locationId,
   locationName,
 }: {
   locationId: string;
   locationName: string;
-}) {
+}) => {
   const origin = usePageOrigin();
   const url = useMemo(
     () => (origin ? locationVisitUrl(origin, locationId) : ""),
@@ -319,4 +319,4 @@ export function LocationQrCard({
       </Collapsible>
     </Card>
   );
-}
+};

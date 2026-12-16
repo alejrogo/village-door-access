@@ -14,21 +14,26 @@ const qrOptions = {
   ecc: "H" as const,
 };
 
-export function locationVisitUrl(origin: string, locationId: string): string {
+export const locationVisitUrl = (
+  origin: string,
+  locationId: string
+): string => {
   const url = new URL("/", origin);
   url.searchParams.set("location", locationId);
   return url.href;
-}
+};
 
-export function encodeLocationQr(url: string): {
+export const encodeLocationQr = (
+  url: string
+): {
   modules: boolean[][];
   size: number;
-} {
+} => {
   const { data, size } = encode(url, qrOptions);
   return { modules: data, size };
-}
+};
 
-export function locationQrPath(url: string): { d: string; size: number } {
+export const locationQrPath = (url: string): { d: string; size: number } => {
   const { modules, size } = encodeLocationQr(url);
   const parts: string[] = [];
   for (let y = 0; y < size; y += 1) {
@@ -43,9 +48,9 @@ export function locationQrPath(url: string): { d: string; size: number } {
     }
   }
   return { d: parts.join(""), size };
-}
+};
 
-export function stickerFilename(locationName: string): string {
+export const stickerFilename = (locationName: string): string => {
   const slug = locationName
     .normalize("NFKD")
     .replaceAll(/[\u0300-\u036F]/gu, "")
@@ -53,4 +58,4 @@ export function stickerFilename(locationName: string): string {
     .replaceAll(/^-+|-+$/gu, "")
     .toLowerCase();
   return `qr-${slug || "ubicacion"}.png`;
-}
+};

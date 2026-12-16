@@ -17,7 +17,7 @@
   "sideEffects": false,
   "scripts": {
     "build": "prisma generate && pnpm db:migrate && vite build",
-    "check": "ultracite check",
+    "check": "ultracite check && node scripts/check-lint-rules.mjs",
     "db:migrate": "prisma migrate deploy",
     "dev": "vite dev --host 0.0.0.0 --port 8080",
     "fix": "ultracite fix",

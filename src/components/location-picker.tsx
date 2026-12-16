@@ -5,7 +5,7 @@ import { locationPickerMode } from "@/lib/access.rules";
 import type { LocationRow } from "@/lib/access.types";
 import { cn } from "@/lib/utils";
 
-function usePickerViewport(): "mobile" | "desktop" {
+const usePickerViewport = (): "mobile" | "desktop" => {
   const [viewport, setViewport] = useState<"mobile" | "desktop">("mobile");
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
@@ -19,9 +19,46 @@ function usePickerViewport(): "mobile" | "desktop" {
     };
   }, []);
   return viewport;
-}
+};
 
-export function LocationPicker({
+const LocationTab = ({
+  id,
+  name,
+  archived,
+  selected,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  archived: boolean;
+  selected: boolean;
+  onChange: (id: string) => void;
+}) => {
+  const handleClick = useCallback(() => {
+    onChange(id);
+  }, [id, onChange]);
+  return (
+    <button
+      aria-selected={selected}
+      className={cn(
+        "h-11 min-h-11 rounded-lg px-3 text-sm font-medium transition-colors",
+        selected
+          ? "bg-primary text-primary-fg"
+          : "bg-surface text-fg shadow-line hover:bg-chip"
+      )}
+      onClick={handleClick}
+      role="tab"
+      type="button"
+    >
+      {name}
+      {archived ? (
+        <span className="ml-2 text-xs font-normal opacity-70">Archivada</span>
+      ) : null}
+    </button>
+  );
+};
+
+export const LocationPicker = ({
   locations,
   value,
   onChange,
@@ -31,7 +68,7 @@ export function LocationPicker({
   value: string;
   onChange: (id: string) => void;
   label?: string;
-}) {
+}) => {
   const viewport = usePickerViewport();
   const count = locations.length;
   const handleSelectChange = useCallback(
@@ -85,41 +122,4 @@ export function LocationPicker({
       ))}
     </div>
   );
-}
-
-function LocationTab({
-  id,
-  name,
-  archived,
-  selected,
-  onChange,
-}: {
-  id: string;
-  name: string;
-  archived: boolean;
-  selected: boolean;
-  onChange: (id: string) => void;
-}) {
-  const handleClick = useCallback(() => {
-    onChange(id);
-  }, [id, onChange]);
-  return (
-    <button
-      aria-selected={selected}
-      className={cn(
-        "h-11 min-h-11 rounded-lg px-3 text-sm font-medium transition-colors",
-        selected
-          ? "bg-primary text-primary-fg"
-          : "bg-surface text-fg shadow-line hover:bg-chip"
-      )}
-      onClick={handleClick}
-      role="tab"
-      type="button"
-    >
-      {name}
-      {archived ? (
-        <span className="ml-2 text-xs font-normal opacity-70">Archivada</span>
-      ) : null}
-    </button>
-  );
-}
+};

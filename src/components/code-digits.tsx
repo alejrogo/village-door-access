@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export function CodeDigits({
+export const CodeDigits = ({
   code,
   size = "lg",
   masked = false,
@@ -8,7 +8,7 @@ export function CodeDigits({
   code?: string;
   size?: "lg" | "md";
   masked?: boolean;
-}) {
+}) => {
   const raw = masked
     ? ["•", "•", "•", "•"]
     : (code ?? "----").padStart(4, "0").slice(0, 4).split("");
@@ -20,7 +20,7 @@ export function CodeDigits({
     { digit: ones, id: "ones" },
   ];
   return (
-    <div
+    <output
       aria-label={
         masked
           ? "Código oculto"
@@ -30,8 +30,6 @@ export function CodeDigits({
         "grid grid-cols-4",
         size === "lg" ? "gap-2 sm:gap-3" : "gap-2"
       )}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- four digits share one accessible name; an img cannot render them
-      role="img"
     >
       {digits.map((slot) => (
         <div
@@ -46,6 +44,6 @@ export function CodeDigits({
           {slot.digit}
         </div>
       ))}
-    </div>
+    </output>
   );
-}
+};

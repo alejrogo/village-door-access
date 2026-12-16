@@ -105,21 +105,76 @@ test("Admin stays one shared Password: no auth platform, no per-person accounts"
   );
 });
 
+const firstStatementCallsRequireAdmin = (body) => {
+  if (!(body && ts.isBlock(body)) || body.statements.length === 0) {
+    return false;
+  }
+  const [first] = body.statements;
+  return (
+    ts.isExpressionStatement(first) &&
+    ts.isCallExpression(first.expression) &&
+    ts.isIdentifier(first.expression.expression) &&
+    first.expression.expression.text === "requireAdmin"
+  );
+};
+
+const hasExportModifier = (node) =>
+  Boolean(
+    node.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ExportKeyword)
+  );
+
 test("every server function is Operator-only unless it is on the public list", () => {
-  const server = read("src/lib/access.server.ts");
-  const blocks = server.split(/\n(?=export )/u);
+  const serverSource = read("src/lib/access.server.ts");
+  const ast = ts.createSourceFile(
+    "src/lib/access.server.ts",
+    serverSource,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const checked = [];
   const ungated = [];
-  for (const block of blocks) {
-    const name = /^export (?:async )?function (?<name>\w+Impl)\b/u.exec(block)
-      ?.groups?.name;
+  for (const stmt of ast.statements) {
+    if (!hasExportModifier(stmt)) {
+      continue;
+    }
     if (
-      name &&
-      !publicServerImpls.has(name) &&
-      !block.includes("requireAdmin()")
+      ts.isFunctionDeclaration(stmt) &&
+      stmt.name &&
+      stmt.name.text.endsWith("Impl")
     ) {
-      ungated.push(name);
+      checked.push(stmt.name.text);
+      if (
+        !publicServerImpls.has(stmt.name.text) &&
+        !firstStatementCallsRequireAdmin(stmt.body)
+      ) {
+        ungated.push(stmt.name.text);
+      }
+      continue;
+    }
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (
+          ts.isIdentifier(decl.name) &&
+          decl.name.text.endsWith("Impl") &&
+          decl.initializer &&
+          (ts.isArrowFunction(decl.initializer) ||
+            ts.isFunctionExpression(decl.initializer))
+        ) {
+          checked.push(decl.name.text);
+          if (
+            !publicServerImpls.has(decl.name.text) &&
+            !firstStatementCallsRequireAdmin(decl.initializer.body)
+          ) {
+            ungated.push(decl.name.text);
+          }
+        }
+      }
     }
   }
+  assert.ok(
+    checked.length > publicServerImpls.size,
+    "Expected Operator *Impl functions to be checked by this guardrail."
+  );
   assert.deepEqual(
     ungated,
     [],
@@ -214,9 +269,52 @@ test("Add to Home Screen stays static: manifest and icon, no service worker", ()
 });
 
 test("the router renders errors through AppErrorComponent", () => {
-  assert.match(
+  const routerAst = ts.createSourceFile(
+    "src/router.tsx",
     read("src/router.tsx"),
-    /defaultErrorComponent: AppErrorComponent/u,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  let importsAppError = false;
+  let setsDefaultErrorComponent = false;
+  const visit = (node) => {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === "@/lib/error-component" &&
+      node.importClause?.namedBindings &&
+      ts.isNamedImports(node.importClause.namedBindings) &&
+      node.importClause.namedBindings.elements.some(
+        (el) => el.name.text === "AppErrorComponent"
+      )
+    ) {
+      importsAppError = true;
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "createRouter" &&
+      node.arguments[0] &&
+      ts.isObjectLiteralExpression(node.arguments[0])
+    ) {
+      for (const prop of node.arguments[0].properties) {
+        if (
+          ts.isPropertyAssignment(prop) &&
+          ts.isIdentifier(prop.name) &&
+          prop.name.text === "defaultErrorComponent" &&
+          ts.isIdentifier(prop.initializer) &&
+          prop.initializer.text === "AppErrorComponent"
+        ) {
+          setsDefaultErrorComponent = true;
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(routerAst);
+  assert.equal(
+    importsAppError && setsDefaultErrorComponent,
+    true,
     "AppErrorComponent (src/lib/error-component.tsx) keeps server details out of the page."
   );
 });

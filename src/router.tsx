@@ -4,10 +4,9 @@ import { AppErrorComponent } from "@/lib/error-component";
 
 import { routeTree } from "./routeTree.gen";
 
-export function getRouter() {
-  return createRouter({
+export const getRouter = () =>
+  createRouter({
     defaultErrorComponent: AppErrorComponent,
     defaultStaleTime: 30_000,
     routeTree,
   });
-}

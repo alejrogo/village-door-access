@@ -31,11 +31,10 @@ import type {
   VisitRow,
 } from "./access.types";
 
-function randomCode(): string {
-  return randomInt(0, 10_000).toString().padStart(4, "0");
-}
+const randomCode = (): string =>
+  randomInt(0, 10_000).toString().padStart(4, "0");
 
-function toIso(value: Date | string | null | undefined): string {
+const toIso = (value: Date | string | null | undefined): string => {
   if (value instanceof Date) {
     return value.toISOString();
   }
@@ -44,25 +43,20 @@ function toIso(value: Date | string | null | undefined): string {
     return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
   }
   return new Date().toISOString();
-}
+};
 
-function isPrismaCode(err: unknown, code: string): boolean {
-  return (
-    err instanceof Prisma.PrismaClientKnownRequestError && err.code === code
-  );
-}
+const isPrismaCode = (err: unknown, code: string): boolean =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === code;
 
-function toLocationRow(row: Location): LocationRow {
-  return {
-    archived: row.archivedAt !== null,
-    id: row.id,
-    name: row.name,
-  };
-}
+const toLocationRow = (row: Location): LocationRow => ({
+  archived: row.archivedAt !== null,
+  id: row.id,
+  name: row.name,
+});
 
-async function listLocationRecords(opts: {
+const listLocationRecords = async (opts: {
   includeArchived: boolean;
-}): Promise<Location[]> {
+}): Promise<Location[]> => {
   const prisma = getPrisma();
   const byCreatedName = [
     { createdAt: "asc" as const },
@@ -80,17 +74,16 @@ async function listLocationRecords(opts: {
     where: { archivedAt: { not: null } },
   });
   return [...active, ...archived];
-}
+};
 
-function getLocationRecord(id: string): Promise<Location | null> {
-  return getPrisma().location.findUnique({ where: { id } });
-}
+const getLocationRecord = (id: string): Promise<Location | null> =>
+  getPrisma().location.findUnique({ where: { id } });
 
-async function ensureOpenHistory(
+const ensureOpenHistory = async (
   locationId: string,
   code: string,
   startedAt: string
-) {
+) => {
   const prisma = getPrisma();
   const open = await prisma.accessCode.findMany({
     orderBy: { startedAt: "desc" },
@@ -122,11 +115,11 @@ async function ensureOpenHistory(
     }
     throw error;
   }
-}
+};
 
-export async function rotateAccessCode(
+export const rotateAccessCode = async (
   locationId: string
-): Promise<{ code: string; rotatedAt: string }> {
+): Promise<{ code: string; rotatedAt: string }> => {
   const prisma = getPrisma();
   const current = await prisma.location.findUnique({
     select: { currentCode: true },
@@ -163,9 +156,9 @@ export async function rotateAccessCode(
     });
     return state;
   });
-}
+};
 
-async function ensureLocationReady(location: Location): Promise<Location> {
+const ensureLocationReady = async (location: Location): Promise<Location> => {
   if (location.currentCode) {
     await ensureOpenHistory(
       location.id,
@@ -180,9 +173,9 @@ async function ensureLocationReady(location: Location): Promise<Location> {
     throw new Error("No se pudo crear el código");
   }
   return next;
-}
+};
 
-async function ensureLocations(): Promise<Location[]> {
+const ensureLocations = async (): Promise<Location[]> => {
   const prisma = getPrisma();
   const existing = await listLocationRecords({ includeArchived: true });
   if (existing.length === 0) {
@@ -193,18 +186,13 @@ async function ensureLocations(): Promise<Location[]> {
     });
   }
   const rows = await listLocationRecords({ includeArchived: true });
-  const ready: Location[] = [];
-  for (const row of rows) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- each Location must be ready before the next starts
-    ready.push(await ensureLocationReady(row));
-  }
-  return ready;
-}
+  return Promise.all(rows.map((row) => ensureLocationReady(row)));
+};
 
-function pickLocation(
+const pickLocation = (
   rows: Location[],
   requestedId: string | undefined
-): Location | null {
+): Location | null => {
   if (rows.length === 0) {
     return null;
   }
@@ -215,11 +203,11 @@ function pickLocation(
     }
   }
   return rows.find((row) => row.archivedAt === null) ?? rows[0] ?? null;
-}
+};
 
 const VISITOR_NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u;
 
-function normalizeName(raw: string): string | { error: string } {
+const normalizeName = (raw: string): string | { error: string } => {
   const name = raw.replaceAll(/\s+/gu, " ").trim();
   if (name.length < 2) {
     return { error: "Escribe tu nombre y apellidos." };
@@ -231,18 +219,18 @@ function normalizeName(raw: string): string | { error: string } {
     return { error: "Usa solo letras, espacios y apóstrofos." };
   }
   return name;
-}
+};
 
-export async function purgeExpiredVisits(): Promise<void> {
+export const purgeExpiredVisits = async (): Promise<void> => {
   await getPrisma().$executeRaw`
     delete from visits
     where visited_at < now() - (${VISIT_RETENTION_DAYS}::text || ' days')::interval
   `;
-}
+};
 
-export async function getPublicStateImpl(input?: {
+export const getPublicStateImpl = async (input?: {
   locationId?: string;
-}): Promise<PublicAccessState> {
+}): Promise<PublicAccessState> => {
   await purgeExpiredVisits();
   const all = await ensureLocations();
   const active = all.filter((row) => row.archivedAt === null);
@@ -255,11 +243,11 @@ export async function getPublicStateImpl(input?: {
     locations: active.map(toLocationRow),
     selectedLocationId: selectedId,
   };
-}
+};
 
-export async function getAdminStateImpl(input?: {
+export const getAdminStateImpl = async (input?: {
   locationId?: string;
-}): Promise<AdminAccessState> {
+}): Promise<AdminAccessState> => {
   requireAdmin();
   await purgeExpiredVisits();
   const all = await ensureLocations();
@@ -275,16 +263,16 @@ export async function getAdminStateImpl(input?: {
     rotatedAt: toIso(selected.rotatedAt),
     selectedLocationId: selected.id,
   };
-}
+};
 
-export async function registerVisitImpl(input: {
+export const registerVisitImpl = async (input: {
   name: string;
   locationId: string;
   website?: string;
 }): Promise<
   | { ok: true; visitedAt: string; emailSent: boolean; code: string }
   | { ok: false; error: string }
-> {
+> => {
   if (input.website && input.website.trim().length > 0) {
     return { error: "No se ha podido registrar.", ok: false };
   }
@@ -359,18 +347,16 @@ export async function registerVisitImpl(input: {
     ok: true,
     visitedAt,
   };
-}
+};
 
-export function getAdminSessionImpl() {
-  return {
-    emailConfigured: isEmailConfigured(),
-    ok: isAdminSession(),
-  };
-}
+export const getAdminSessionImpl = () => ({
+  emailConfigured: isEmailConfigured(),
+  ok: isAdminSession(),
+});
 
-export function adminLoginImpl(input: {
+export const adminLoginImpl = (input: {
   password: string;
-}): { ok: true } | { ok: false; error: string } {
+}): { ok: true } | { ok: false; error: string } => {
   const parsed = readSubmittedPassword(input.password);
   if (typeof parsed !== "string") {
     return { error: parsed.error, ok: false };
@@ -380,19 +366,18 @@ export function adminLoginImpl(input: {
   }
   writeAdminSession();
   return { ok: true };
-}
+};
 
-export function adminLogoutImpl() {
+export const adminLogoutImpl = () => {
   clearAdminSession();
   return { ok: true as const };
-}
+};
 
-export async function rotateCodeImpl(input: {
-  locationId: string;
-}): Promise<{ code: string; rotatedAt: string }> {
-  requireAdmin();
+export const rotateLocationCodeRecord = async (
+  locationId: string
+): Promise<{ code: string; rotatedAt: string }> => {
   await ensureLocations();
-  const location = await getLocationRecord(input.locationId);
+  const location = await getLocationRecord(locationId);
   if (!location) {
     throw new Error("Esa ubicación no existe.");
   }
@@ -400,29 +385,35 @@ export async function rotateCodeImpl(input: {
     throw new Error("Restaura la ubicación antes de rotar el código.");
   }
   return rotateAccessCode(location.id);
-}
+};
 
-export async function listVisitsImpl(input: {
+export const rotateCodeImpl = (input: {
   locationId: string;
-}): Promise<{ visits: VisitRow[]; todayCount: number; totalCount: number }> {
+}): Promise<{ code: string; rotatedAt: string }> => {
   requireAdmin();
+  return rotateLocationCodeRecord(input.locationId);
+};
+
+export const listVisitsRecord = async (
+  locationId: string
+): Promise<{ visits: VisitRow[]; todayCount: number; totalCount: number }> => {
   await purgeExpiredVisits();
   const prisma = getPrisma();
   const rows = await prisma.visit.findMany({
     orderBy: { visitedAt: "desc" },
     take: 150,
-    where: { locationId: input.locationId },
+    where: { locationId },
   });
 
   const today = await prisma.$queryRaw<[{ n: number }]>`
     select count(*)::int as n from visits
-    where location_id = ${input.locationId}
+    where location_id = ${locationId}
       and (visited_at at time zone 'Europe/Madrid')::date
         = (now() at time zone 'Europe/Madrid')::date
   `;
   const lifetime = await prisma.location.findUnique({
     select: { visitCount: true },
-    where: { id: input.locationId },
+    where: { id: locationId },
   });
   return {
     todayCount: today[0]?.n ?? 0,
@@ -435,17 +426,23 @@ export async function listVisitsImpl(input: {
       visitedAt: toIso(row.visitedAt),
     })),
   };
-}
+};
 
-export async function listAccessCodesImpl(input: {
+export const listVisitsImpl = (input: {
   locationId: string;
-}): Promise<{ codes: AccessCodeRow[] }> {
+}): Promise<{ visits: VisitRow[]; todayCount: number; totalCount: number }> => {
   requireAdmin();
+  return listVisitsRecord(input.locationId);
+};
+
+export const listAccessCodesRecord = async (
+  locationId: string
+): Promise<{ codes: AccessCodeRow[] }> => {
   await ensureLocations();
   const rows = await getPrisma().accessCode.findMany({
     orderBy: { startedAt: "desc" },
     take: 80,
-    where: { locationId: input.locationId },
+    where: { locationId },
   });
   return {
     codes: rows.map((row) => ({
@@ -455,15 +452,21 @@ export async function listAccessCodesImpl(input: {
       startedAt: toIso(row.startedAt),
     })),
   };
-}
+};
 
-export async function createLocationImpl(input: {
-  name: string;
-}): Promise<
-  { ok: true; location: LocationRow } | { ok: false; error: string }
-> {
+export const listAccessCodesImpl = (input: {
+  locationId: string;
+}): Promise<{ codes: AccessCodeRow[] }> => {
   requireAdmin();
-  const name = parseLocationName(input.name);
+  return listAccessCodesRecord(input.locationId);
+};
+
+export const createLocationRecord = async (
+  rawName: string
+): Promise<
+  { ok: true; location: LocationRow } | { ok: false; error: string }
+> => {
+  const name = parseLocationName(rawName);
   if (typeof name !== "string") {
     return { error: name.error, ok: false };
   }
@@ -486,23 +489,31 @@ export async function createLocationImpl(input: {
     return { error: "No se ha podido crear la ubicación.", ok: false };
   }
   return { location: toLocationRow(ready), ok: true };
-}
+};
 
-export async function renameLocationImpl(input: {
-  locationId: string;
+export const createLocationImpl = (input: {
   name: string;
 }): Promise<
   { ok: true; location: LocationRow } | { ok: false; error: string }
-> {
+> => {
   requireAdmin();
-  const name = parseLocationName(input.name);
+  return createLocationRecord(input.name);
+};
+
+export const renameLocationRecord = async (
+  locationId: string,
+  rawName: string
+): Promise<
+  { ok: true; location: LocationRow } | { ok: false; error: string }
+> => {
+  const name = parseLocationName(rawName);
   if (typeof name !== "string") {
     return { error: name.error, ok: false };
   }
 
   const prisma = getPrisma();
   const clash = await prisma.location.findFirst({
-    where: { id: { not: input.locationId }, name },
+    where: { id: { not: locationId }, name },
   });
   if (clash) {
     return { error: "Ya existe una ubicación con ese nombre.", ok: false };
@@ -511,7 +522,7 @@ export async function renameLocationImpl(input: {
   try {
     await prisma.location.update({
       data: { name },
-      where: { id: input.locationId },
+      where: { id: locationId },
     });
   } catch (error) {
     if (isPrismaCode(error, "P2025")) {
@@ -522,16 +533,26 @@ export async function renameLocationImpl(input: {
     }
     throw error;
   }
-  const row = await getLocationRecord(input.locationId);
+  const row = await getLocationRecord(locationId);
   if (!row) {
     return { error: "Esa ubicación no existe.", ok: false };
   }
   return { location: toLocationRow(row), ok: true };
-}
+};
 
-export async function archiveLocationRecord(
+export const renameLocationImpl = (input: {
+  locationId: string;
+  name: string;
+}): Promise<
+  { ok: true; location: LocationRow } | { ok: false; error: string }
+> => {
+  requireAdmin();
+  return renameLocationRecord(input.locationId, input.name);
+};
+
+export const archiveLocationRecord = async (
   locationId: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string }> => {
   const prisma = getPrisma();
   const location = await getLocationRecord(locationId);
   if (!location) {
@@ -553,23 +574,22 @@ export async function archiveLocationRecord(
     where: { id: locationId },
   });
   return { ok: true };
-}
+};
 
-export function archiveLocationImpl(input: {
+export const archiveLocationImpl = (input: {
   locationId: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true } | { ok: false; error: string }> => {
   requireAdmin();
   return archiveLocationRecord(input.locationId);
-}
+};
 
-export async function restoreLocationImpl(input: {
-  locationId: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
-  requireAdmin();
+export const restoreLocationRecord = async (
+  locationId: string
+): Promise<{ ok: true } | { ok: false; error: string }> => {
   try {
     await getPrisma().location.update({
       data: { archivedAt: null },
-      where: { id: input.locationId },
+      where: { id: locationId },
     });
   } catch (error) {
     if (isPrismaCode(error, "P2025")) {
@@ -578,4 +598,11 @@ export async function restoreLocationImpl(input: {
     throw error;
   }
   return { ok: true };
-}
+};
+
+export const restoreLocationImpl = (input: {
+  locationId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> => {
+  requireAdmin();
+  return restoreLocationRecord(input.locationId);
+};

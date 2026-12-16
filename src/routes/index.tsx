@@ -25,15 +25,7 @@ import {
 import { rethrowPublic } from "@/lib/public-error";
 import { formatDateTime } from "@/lib/utils";
 
-export const Route = createFileRoute("/")({
-  validateSearch: parseLocationSearch,
-  // Location focus comes from search. A locationId loaderDep would block the click.
-  staleTime: 60_000,
-  loader: () => getPublicState().catch(rethrowPublic),
-  component: Home,
-});
-
-function Home() {
+const Home = () => {
   const state = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -232,4 +224,12 @@ function Home() {
       </p>
     </main>
   );
-}
+};
+
+export const Route = createFileRoute("/")({
+  validateSearch: parseLocationSearch,
+  // Location focus comes from search. A locationId loaderDep would block the click.
+  staleTime: 60_000,
+  loader: () => getPublicState().catch(rethrowPublic),
+  component: Home,
+});

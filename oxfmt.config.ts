@@ -8,11 +8,9 @@ export default defineConfig({
     "**/.nitro",
     "**/artifacts",
     "**/screenshots",
-    "**/*.md",
-    "**/*.mdx",
   ],
   sortTailwindcss: {
-    functions: ["clsx", "cva", "tw", "twMerge", "cn", "twJoin", "tv"],
+    ...ultracite.sortTailwindcss,
     stylesheet: "./src/styles.css",
   },
 });

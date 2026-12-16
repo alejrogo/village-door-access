@@ -16,7 +16,7 @@ await mkdir(shotDir, { recursive: true });
 const browser = await chromium.launch({ args: ["--no-sandbox"] });
 const errors = [];
 
-async function run(label, viewport, fn) {
+const run = async (label, viewport, fn) => {
   const page = await browser.newPage({ viewport });
   page.on("pageerror", (err) =>
     errors.push(`${label} pageerror: ${err.message}`)
@@ -33,7 +33,7 @@ async function run(label, viewport, fn) {
   });
   await fn(page);
   await page.close();
-}
+};
 
 await run("desktop-flow", { height: 800, width: 1280 }, async (page) => {
   await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });

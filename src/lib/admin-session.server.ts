@@ -18,11 +18,10 @@ import {
 
 const COOKIE = "access_admin";
 
-export function isAdminSession(): boolean {
-  return tokenIsAdminSession(getCookie(COOKIE));
-}
+export const isAdminSession = (): boolean =>
+  tokenIsAdminSession(getCookie(COOKIE));
 
-export function writeAdminSession(): void {
+export const writeAdminSession = (): void => {
   setCookie(COOKIE, issueAdminToken(), {
     httpOnly: true,
     maxAge: SESSION_HOURS * 60 * 60,
@@ -30,14 +29,14 @@ export function writeAdminSession(): void {
     sameSite: "lax",
     secure: getRequestProtocol() === "https",
   });
-}
+};
 
-export function clearAdminSession(): void {
+export const clearAdminSession = (): void => {
   deleteCookie(COOKIE, { path: "/" });
-}
+};
 
-export function requireAdmin(): void {
+export const requireAdmin = (): void => {
   if (!isAdminSession()) {
     throw new Error("No autorizado");
   }
-}
+};

@@ -10,7 +10,7 @@ const direct =
   "postgresql://user:secret@ep-cool.eu-central-1.aws.neon.tech/neondb";
 const local = "postgresql://postgres:postgres@127.0.0.1:5432/village";
 
-test("Neon pooler endpoint ends with -pooler", () => {
+test("Neon pooler endpoint ends with -pooler and malformed URLs return false", () => {
   assert.equal(databaseHostEndsWithPooler(pooled), true);
   assert.equal(
     databaseHostEndsWithPooler(
@@ -20,6 +20,7 @@ test("Neon pooler endpoint ends with -pooler", () => {
   );
   assert.equal(databaseHostEndsWithPooler(direct), false);
   assert.equal(databaseHostEndsWithPooler(local), false);
+  assert.equal(databaseHostEndsWithPooler("not-a-valid-url"), false);
 });
 
 test("pooler host requires DATABASE_URL_UNPOOLED before migrate", () => {
@@ -65,7 +66,26 @@ test("typed env rejects a pooler DATABASE_URL without DATABASE_URL_UNPOOLED", ()
   assert.match(result.stderr ?? "", /DATABASE_URL_UNPOOLED/u);
 });
 
-test("non-pooler host may migrate with DATABASE_URL alone", () => {
+test("typed env rejects ADMIN_PASSWORD without ADMIN_SESSION_SECRET", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--input-type=module",
+      "-e",
+      'import { env } from "./src/env.ts"; console.log(env.ADMIN_PASSWORD);',
+    ],
+    {
+      encoding: "utf-8",
+      env: { ADMIN_PASSWORD: "operator1", DATABASE_URL: local },
+    }
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr ?? "", /ADMIN_SESSION_SECRET/u);
+});
+
+test("non-pooler host may migrate with DATABASE_URL alone and empty env returns empty string", () => {
+  assert.equal(migrateDatabaseUrl({}), "");
   assert.equal(migrateDatabaseUrl({ DATABASE_URL: local }), local);
   assert.equal(
     migrateDatabaseUrl({
