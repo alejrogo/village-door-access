@@ -9,12 +9,16 @@ import {
   VISIT_RETENTION_DAYS,
 } from "@/lib/access.rules";
 import {
+  clearLoginFailures,
   getAdminPassword,
+  isLoginThrottled,
   passwordsMatch,
   readSubmittedPassword,
+  recordLoginFailure,
 } from "@/lib/admin-session-token";
 import {
   clearAdminSession,
+  clientThrottleKey,
   isAdminSession,
   requireAdmin,
   writeAdminSession,
@@ -357,13 +361,19 @@ export const getAdminSessionImpl = () => ({
 export const adminLoginImpl = (input: {
   password: string;
 }): { ok: true } | { ok: false; error: string } => {
+  const throttleKey = clientThrottleKey();
+  if (isLoginThrottled(throttleKey)) {
+    return { error: "Demasiados intentos. Prueba más tarde.", ok: false };
+  }
   const parsed = readSubmittedPassword(input.password);
   if (typeof parsed !== "string") {
     return { error: parsed.error, ok: false };
   }
   if (!passwordsMatch(parsed, getAdminPassword())) {
+    recordLoginFailure(throttleKey);
     return { error: "Contraseña incorrecta.", ok: false };
   }
+  clearLoginFailures(throttleKey);
   writeAdminSession();
   return { ok: true };
 };

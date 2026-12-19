@@ -3,11 +3,15 @@ import { spawnSync } from "node:child_process";
 import { afterEach, test } from "node:test";
 
 import {
+  clearLoginFailures,
   getAdminPassword,
   isDemoPassword,
+  isLoginThrottled,
   issueAdminToken,
+  LOGIN_MAX_FAILURES,
   passwordsMatch,
   readSubmittedPassword,
+  recordLoginFailure,
   SESSION_HOURS,
   sessionSecret,
   signAdminToken,
@@ -17,8 +21,10 @@ import {
 
 const savedPassword = process.env.ADMIN_PASSWORD;
 const savedSecret = process.env.ADMIN_SESSION_SECRET;
+const savedVercel = process.env.VERCEL;
 const missingSessionSecret = /ADMIN_SESSION_SECRET/u;
 const invalidAdminPassword = /ADMIN_PASSWORD/u;
+const vercelRequiresPassword = /ADMIN_PASSWORD is required on Vercel/u;
 
 afterEach(() => {
   if (savedPassword === undefined) {
@@ -30,6 +36,11 @@ afterEach(() => {
     delete process.env.ADMIN_SESSION_SECRET;
   } else {
     process.env.ADMIN_SESSION_SECRET = savedSecret;
+  }
+  if (savedVercel === undefined) {
+    delete process.env.VERCEL;
+  } else {
+    process.env.VERCEL = savedVercel;
   }
 });
 
@@ -67,6 +78,25 @@ test("cookie issued under one Password does not verify after it changes", () => 
   const token = signAdminToken(exp, "oldpass01", secret);
   assert.equal(verifyAdminToken(token, "oldpass01", secret), true);
   assert.equal(verifyAdminToken(token, "newpass01", secret), false);
+});
+
+test("Vercel does not fall back to the local demo Password", () => {
+  delete process.env.ADMIN_PASSWORD;
+  process.env.VERCEL = "1";
+  process.env.ADMIN_SESSION_SECRET = "unit-test-session-secret";
+  assert.equal(isDemoPassword(), false);
+  assert.throws(() => getAdminPassword(), vercelRequiresPassword);
+});
+
+test("login throttle blocks after too many failures in the window", () => {
+  const key = `throttle-test-${Date.now()}`;
+  clearLoginFailures(key);
+  for (let i = 0; i < LOGIN_MAX_FAILURES; i += 1) {
+    recordLoginFailure(key);
+  }
+  assert.equal(isLoginThrottled(key), true);
+  clearLoginFailures(key);
+  assert.equal(isLoginThrottled(key), false);
 });
 
 test("verifyAdminToken rejects expired, tampered, wrong-version, malformed, and wrong-secret tokens", () => {
@@ -136,6 +166,7 @@ test("passwordsMatch compares equal and unequal Passwords safely", () => {
 });
 
 test("isDemoPassword reflects whether ADMIN_PASSWORD is blank or set", () => {
+  delete process.env.VERCEL;
   delete process.env.ADMIN_PASSWORD;
   assert.equal(isDemoPassword(), true);
 

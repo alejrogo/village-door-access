@@ -95,3 +95,44 @@ test("non-pooler host may migrate with DATABASE_URL alone and empty env returns 
     direct
   );
 });
+
+test("Vercel env rejects a missing ADMIN_PASSWORD", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--input-type=module",
+      "-e",
+      'import { env } from "./src/env.ts"; console.log(env.DATABASE_URL);',
+    ],
+    {
+      encoding: "utf-8",
+      env: { DATABASE_URL: local, VERCEL: "1" },
+    }
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr ?? "", /ADMIN_PASSWORD is required on Vercel/u);
+});
+
+test("Vercel env accepts ADMIN_PASSWORD with ADMIN_SESSION_SECRET", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--experimental-strip-types",
+      "--input-type=module",
+      "-e",
+      'import { env } from "./src/env.ts"; console.log(env.DATABASE_URL);',
+    ],
+    {
+      encoding: "utf-8",
+      env: {
+        ADMIN_PASSWORD: "operator1",
+        ADMIN_SESSION_SECRET: "unit-test-session-secret",
+        DATABASE_URL: local,
+        VERCEL: "1",
+      },
+    }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout ?? "", /postgresql:\/\//u);
+});

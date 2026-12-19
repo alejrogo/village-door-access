@@ -4,9 +4,6 @@ export const FIRST_LOCATION_NAME = "Acceso 1";
 /** Days a Visit row is kept. After this, the name is deleted. Visit count is not. */
 export const VISIT_RETENTION_DAYS = 90;
 
-/** Shown only when ADMIN_PASSWORD is unset. v1 usability default, not a secret. */
-export const DEMO_PASSWORD = "acceso1a";
-
 const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 

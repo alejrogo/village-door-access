@@ -93,7 +93,22 @@ export const env = createEnv({
       }
       const password = value.ADMIN_PASSWORD;
       const secret = value.ADMIN_SESSION_SECRET;
-      if (typeof password === "string" && typeof secret !== "string") {
+      if (process.env.VERCEL?.trim()) {
+        if (typeof password !== "string") {
+          ctx.addIssue({
+            code: "custom",
+            message: "ADMIN_PASSWORD is required on Vercel.",
+            path: ["ADMIN_PASSWORD"],
+          });
+        }
+        if (typeof secret !== "string") {
+          ctx.addIssue({
+            code: "custom",
+            message: "ADMIN_SESSION_SECRET is required on Vercel.",
+            path: ["ADMIN_SESSION_SECRET"],
+          });
+        }
+      } else if (typeof password === "string" && typeof secret !== "string") {
         ctx.addIssue({
           code: "custom",
           message:

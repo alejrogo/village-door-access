@@ -3,9 +3,12 @@
  * Chosen for village usability: the town hall can hand over one secret.
  * This is not strong authentication. Do not treat it as multi-user security.
  */
+import { createHash } from "node:crypto";
+
 import {
   deleteCookie,
   getCookie,
+  getRequestIP,
   getRequestProtocol,
   setCookie,
 } from "@tanstack/react-start/server";
@@ -39,4 +42,15 @@ export const requireAdmin = (): void => {
   if (!isAdminSession()) {
     throw new Error("No autorizado");
   }
+};
+
+/** Hash of the caller IP for login throttling. Does not store the raw address. */
+export const clientThrottleKey = (): string => {
+  let ip = "unknown";
+  try {
+    ip = getRequestIP({ xForwardedFor: true })?.trim() || "unknown";
+  } catch {
+    ip = "unknown";
+  }
+  return createHash("sha256").update(`login:${ip}`).digest("hex");
 };
