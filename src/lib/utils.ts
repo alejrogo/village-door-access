@@ -2,7 +2,7 @@ export { cn } from "cn";
 
 export const MADRID_TZ = "Europe/Madrid";
 
-export function formatDateTime(iso: string): string {
+export const formatDateTime = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
@@ -12,9 +12,9 @@ export function formatDateTime(iso: string): string {
     timeStyle: "short",
     timeZone: MADRID_TZ,
   }).format(date);
-}
+};
 
-export function formatShortDateTime(iso: string): string {
+export const formatShortDateTime = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
@@ -26,4 +26,4 @@ export function formatShortDateTime(iso: string): string {
     month: "short",
     timeZone: MADRID_TZ,
   }).format(date);
-}
+};

@@ -55,45 +55,129 @@ import {
 import { rethrowPublic } from "@/lib/public-error";
 import { formatDateTime, formatShortDateTime } from "@/lib/utils";
 
-export const Route = createFileRoute("/admin")({
-  validateSearch: parseLocationSearch,
-  // Location focus comes from search. A locationId loaderDep would block the click.
-  staleTime: 30_000,
-  loader: async ({ location }) => {
-    try {
-      const session = await getAdminSession();
-      if (!session.ok) {
-        throw redirect({ to: "/login" });
-      }
-      const state = await getAdminState({
-        data: {
-          locationId: parseLocationSearch(
-            location.search as Record<string, unknown>
-          ).location,
-        },
-      });
-      const locationId = state.selectedLocationId;
-      const [visitData, codeData] = locationId
-        ? await Promise.all([
-            listVisits({ data: { locationId } }),
-            listAccessCodes({ data: { locationId } }),
-          ])
-        : [
-            { visits: [] as VisitRow[], todayCount: 0, totalCount: 0 },
-            { codes: [] as AccessCodeRow[] },
-          ];
-      return { session, state, visitData, codeData };
-    } catch (error) {
-      if (isRedirect(error)) {
-        throw error;
-      }
-      rethrowPublic(error);
-    }
-  },
-  component: AdminPage,
-});
+const RotateIcon = ({ busy, confirm }: { busy: boolean; confirm: boolean }) => {
+  if (busy) {
+    return <LoaderCircle className="animate-spin" data-icon="inline-start" />;
+  }
+  if (confirm) {
+    return <TriangleAlert data-icon="inline-start" />;
+  }
+  return <RefreshCw data-icon="inline-start" />;
+};
 
-function mirrorAdminLoader(
+const VisitCountLine = ({
+  ready,
+  todayCount,
+  totalCount,
+}: {
+  ready: boolean;
+  todayCount: number;
+  totalCount: number;
+}) => (
+  <p className="text-sm text-muted-foreground">
+    {ready
+      ? `Hoy: ${todayCount} ${todayCount === 1 ? "visita" : "visitas"} · Total: ${totalCount}`
+      : "Cargando registro…"}
+  </p>
+);
+
+const CurrentCodeCard = ({
+  archived,
+  busy,
+  code,
+  confirmRotate,
+  onRotate,
+  ready,
+  rotatedAt,
+}: {
+  archived: boolean;
+  busy: boolean;
+  code: string;
+  confirmRotate: boolean;
+  onRotate: () => void;
+  ready: boolean;
+  rotatedAt: string;
+}) => (
+  <Card>
+    <CardHeader>
+      <CardTitle>Código actual</CardTitle>
+      <CardDescription>
+        {ready ? `Rotado el ${formatDateTime(rotatedAt)}` : "Cargando código…"}
+      </CardDescription>
+    </CardHeader>
+    <CardContent>
+      <CodeDigits code={ready ? code : undefined} size="md" />
+      {archived ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Esta ubicación está archivada. No aparece en la entrada.
+        </p>
+      ) : (
+        <>
+          <Button
+            className="mt-4 w-full"
+            disabled={busy || !ready}
+            onClick={onRotate}
+            size="lg"
+            type="button"
+            variant={confirmRotate ? "destructive" : "default"}
+          >
+            <RotateIcon busy={busy} confirm={confirmRotate} />
+            Rotar código
+          </Button>
+          {confirmRotate ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              El código anterior dejará de abrir la puerta.
+            </p>
+          ) : null}
+        </>
+      )}
+    </CardContent>
+  </Card>
+);
+
+const HistorySection = ({
+  title,
+  loading,
+  emptyTitle,
+  emptyDescription,
+  children,
+}: {
+  title: string;
+  loading: boolean;
+  emptyTitle: string;
+  emptyDescription: string;
+  children: ReactNode;
+}) => {
+  const items = Array.isArray(children) ? children : [children];
+  const count = items.filter(Boolean).length;
+  let body: ReactNode;
+  if (loading) {
+    body = <p className="text-sm text-muted-foreground">Cargando registro…</p>;
+  } else if (count === 0) {
+    body = (
+      <Card>
+        <CardHeader>
+          <CardTitle size="lg">{emptyTitle}</CardTitle>
+          <CardDescription>{emptyDescription}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  } else {
+    body = (
+      <ScrollArea history>
+        <ul className="flex flex-col gap-2 pe-4">{children}</ul>
+      </ScrollArea>
+    );
+  }
+  return (
+    <section>
+      <h2 className="mb-3 font-display text-lg font-medium">{title}</h2>
+      {body}
+    </section>
+  );
+};
+
+const mirrorAdminLoader = (
   initial: {
     codeData: { codes: AccessCodeRow[] };
     state: AdminAccessState;
@@ -113,7 +197,7 @@ function mirrorAdminLoader(
     setTotalCount: (count: number) => void;
     setVisits: (visits: VisitRow[]) => void;
   }
-) {
+) => {
   if (
     seenLoader.state === initial.state &&
     seenLoader.visitData === initial.visitData &&
@@ -136,9 +220,9 @@ function mirrorAdminLoader(
       (row) => row.id === initial.state.selectedLocationId
     )?.name ?? ""
   );
-}
+};
 
-function AdminPage() {
+const AdminPage = () => {
   const initial = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
@@ -567,132 +651,42 @@ function AdminPage() {
       </p>
     </main>
   );
-}
+};
 
-function VisitCountLine({
-  ready,
-  todayCount,
-  totalCount,
-}: {
-  ready: boolean;
-  todayCount: number;
-  totalCount: number;
-}) {
-  return (
-    <p className="text-sm text-muted-foreground">
-      {ready
-        ? `Hoy: ${todayCount} ${todayCount === 1 ? "visita" : "visitas"} · Total: ${totalCount}`
-        : "Cargando registro…"}
-    </p>
-  );
-}
-
-function CurrentCodeCard({
-  archived,
-  busy,
-  code,
-  confirmRotate,
-  onRotate,
-  ready,
-  rotatedAt,
-}: {
-  archived: boolean;
-  busy: boolean;
-  code: string;
-  confirmRotate: boolean;
-  onRotate: () => void;
-  ready: boolean;
-  rotatedAt: string;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Código actual</CardTitle>
-        <CardDescription>
-          {ready
-            ? `Rotado el ${formatDateTime(rotatedAt)}`
-            : "Cargando código…"}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <CodeDigits code={ready ? code : undefined} size="md" />
-        {archived ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Esta ubicación está archivada. No aparece en la entrada.
-          </p>
-        ) : (
-          <>
-            <Button
-              className="mt-4 w-full"
-              disabled={busy || !ready}
-              onClick={onRotate}
-              size="lg"
-              type="button"
-              variant={confirmRotate ? "destructive" : "default"}
-            >
-              <RotateIcon busy={busy} confirm={confirmRotate} />
-              Rotar código
-            </Button>
-            {confirmRotate ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                El código anterior dejará de abrir la puerta.
-              </p>
-            ) : null}
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function HistorySection({
-  title,
-  loading,
-  emptyTitle,
-  emptyDescription,
-  children,
-}: {
-  title: string;
-  loading: boolean;
-  emptyTitle: string;
-  emptyDescription: string;
-  children: ReactNode;
-}) {
-  const items = Array.isArray(children) ? children : [children];
-  const count = items.filter(Boolean).length;
-  let body: ReactNode;
-  if (loading) {
-    body = <p className="text-sm text-muted-foreground">Cargando registro…</p>;
-  } else if (count === 0) {
-    body = (
-      <Card>
-        <CardHeader>
-          <CardTitle size="lg">{emptyTitle}</CardTitle>
-          <CardDescription>{emptyDescription}</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  } else {
-    body = (
-      <ScrollArea history>
-        <ul className="flex flex-col gap-2 pe-4">{children}</ul>
-      </ScrollArea>
-    );
-  }
-  return (
-    <section>
-      <h2 className="mb-3 font-display text-lg font-medium">{title}</h2>
-      {body}
-    </section>
-  );
-}
-
-function RotateIcon({ busy, confirm }: { busy: boolean; confirm: boolean }) {
-  if (busy) {
-    return <LoaderCircle className="animate-spin" data-icon="inline-start" />;
-  }
-  if (confirm) {
-    return <TriangleAlert data-icon="inline-start" />;
-  }
-  return <RefreshCw data-icon="inline-start" />;
-}
+export const Route = createFileRoute("/admin")({
+  validateSearch: parseLocationSearch,
+  // Location focus comes from search. A locationId loaderDep would block the click.
+  staleTime: 30_000,
+  loader: async ({ location }) => {
+    try {
+      const session = await getAdminSession();
+      if (!session.ok) {
+        throw redirect({ to: "/login" });
+      }
+      const state = await getAdminState({
+        data: {
+          locationId: parseLocationSearch(
+            location.search as Record<string, unknown>
+          ).location,
+        },
+      });
+      const locationId = state.selectedLocationId;
+      const [visitData, codeData] = locationId
+        ? await Promise.all([
+            listVisits({ data: { locationId } }),
+            listAccessCodes({ data: { locationId } }),
+          ])
+        : [
+            { visits: [] as VisitRow[], todayCount: 0, totalCount: 0 },
+            { codes: [] as AccessCodeRow[] },
+          ];
+      return { session, state, visitData, codeData };
+    } catch (error) {
+      if (isRedirect(error)) {
+        throw error;
+      }
+      rethrowPublic(error);
+    }
+  },
+  component: AdminPage,
+});

@@ -17,14 +17,16 @@
   "sideEffects": false,
   "scripts": {
     "build": "prisma generate && pnpm db:migrate && vite build",
-    "check": "ultracite check",
+    "check": "pnpm check:lint-guard && ultracite check",
+    "check:lint-guard": "node scripts/check-lint-guard.mjs",
     "db:migrate": "prisma migrate deploy",
     "dev": "vite dev --host 0.0.0.0 --port 8080",
     "fix": "ultracite fix",
     "postinstall": "prisma generate",
     "prepare": "husky",
     "preview": "vite preview --host 0.0.0.0 --port 8080",
-    "test": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test scripts/**/*.test.mjs",
+    "test": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test 'scripts/**/*.test.mjs'",
+    "test:postgres": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test 'scripts/**/*.postgres.mjs'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

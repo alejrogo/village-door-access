@@ -27,35 +27,12 @@ export default defineConfig({
     "**/screenshots",
   ],
   jsPlugins: [...shadcn.jsPlugins, ...tailwind.jsPlugins],
-  overrides: [
-    {
-      // shadcn/ui owns its appearance. Ultracite's preset also turns this
-      // off; repeat it here so it stays off if extended overrides are dropped.
-      files: ["src/components/ui/**"],
-      rules: {
-        "shadcn/no-arbitrary-values": "off",
-        "shadcn/no-restyle": "off",
-        "shadcn/require-static-classes": "off",
-      },
-    },
-  ],
+  rules: {
+    ...tailwind.rules,
+  },
   settings: {
     tailwindcss: {
       entryPoint: "src/styles.css",
     },
-  },
-  rules: {
-    ...tailwind.rules,
-    // This repo names functions with declarations. Expressions would rewrite
-    // every module and break the hoisting those declarations rely on.
-    "func-style": ["error", "declaration", { allowArrowFunctions: true }],
-    "no-use-before-define": [
-      "error",
-      { classes: true, functions: false, variables: true },
-    ],
-    "react/function-component-definition": [
-      "error",
-      { namedComponents: "function-declaration" },
-    ],
   },
 });

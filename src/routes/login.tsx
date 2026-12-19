@@ -21,18 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminLogin, getAdminSession } from "@/lib/access.functions";
 
-export const Route = createFileRoute("/login")({
-  loader: async () => {
-    const session = await getAdminSession();
-    if (session.ok) {
-      throw redirect({ to: "/admin" });
-    }
-    return session;
-  },
-  component: Login,
-});
-
-function Login() {
+const Login = () => {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,4 +96,15 @@ function Login() {
       </p>
     </main>
   );
-}
+};
+
+export const Route = createFileRoute("/login")({
+  loader: async () => {
+    const session = await getAdminSession();
+    if (session.ok) {
+      throw redirect({ to: "/admin" });
+    }
+    return session;
+  },
+  component: Login,
+});

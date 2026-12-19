@@ -21,11 +21,10 @@ import {
 
 const COOKIE = "access_admin";
 
-export function isAdminSession(): boolean {
-  return tokenIsAdminSession(getCookie(COOKIE));
-}
+export const isAdminSession = (): boolean =>
+  tokenIsAdminSession(getCookie(COOKIE));
 
-export function writeAdminSession(): void {
+export const writeAdminSession = (): void => {
   setCookie(COOKIE, issueAdminToken(), {
     httpOnly: true,
     maxAge: SESSION_HOURS * 60 * 60,
@@ -33,20 +32,20 @@ export function writeAdminSession(): void {
     sameSite: "lax",
     secure: getRequestProtocol() === "https",
   });
-}
+};
 
-export function clearAdminSession(): void {
+export const clearAdminSession = (): void => {
   deleteCookie(COOKIE, { path: "/" });
-}
+};
 
-export function requireAdmin(): void {
+export const requireAdmin = (): void => {
   if (!isAdminSession()) {
     throw new Error("No autorizado");
   }
-}
+};
 
 /** Hash of the caller IP for login throttling. Does not store the raw address. */
-export function clientThrottleKey(): string {
+export const clientThrottleKey = (): string => {
   let ip = "unknown";
   try {
     ip = getRequestIP({ xForwardedFor: true })?.trim() || "unknown";
@@ -54,4 +53,4 @@ export function clientThrottleKey(): string {
     ip = "unknown";
   }
   return createHash("sha256").update(`login:${ip}`).digest("hex");
-}
+};

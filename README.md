@@ -57,8 +57,9 @@ Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma,
 | --- | --- |
 | `pnpm dev` | Vite on `0.0.0.0:8080` |
 | `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm check` | Ultracite check (Oxlint + Oxfmt) |
-| `pnpm test` | Node tests under `scripts/**/*.test.mjs` (needs `DATABASE_URL`) |
+| `pnpm check` | Lint guard and Ultracite check (Oxlint + Oxfmt) |
+| `pnpm test` | Offline Node unit and guardrail tests under `scripts/**/*.test.mjs` |
+| `pnpm test:postgres` | PostgreSQL migration and domain tests under `scripts/**/*.postgres.mjs` (needs `DATABASE_URL`) |
 | `pnpm build` | `prisma generate`, `prisma migrate deploy`, then the Nitro / Vercel bundle |
 | `pnpm db:migrate` | `prisma migrate deploy` (unpooled URL if `DATABASE_URL_UNPOOLED` is set) |
 | `pnpm preview` | Serve the production build on 8080 |
