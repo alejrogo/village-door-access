@@ -23,7 +23,7 @@
     "dev": "vite dev --host 0.0.0.0 --port 8080",
     "fix": "ultracite fix",
     "postinstall": "prisma generate",
-    "prepare": "husky",
+    "prepare": "node scripts/prepare-hooks.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 8080",
     "test": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test 'scripts/**/*.test.mjs'",
     "test:postgres": "node --experimental-strip-types --import ./scripts/register-alias.mjs --test 'scripts/**/*.postgres.mjs'",
