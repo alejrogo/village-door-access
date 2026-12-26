@@ -9,7 +9,7 @@ Runs exhaustive finite-domain invariant checks and a bounded BFS state-machine m
 
 ## Sync record
 
-- **Sync commit:** `PENDING_PR_HEAD` (update to the verified commit SHA whenever a covered file changes and the suite is re-verified).
+- **Sync commit:** `0cf998d` (update to the verified commit SHA whenever a covered file changes and the suite is re-verified).
 - **Command:** `pnpm verify:formal`
 - **Harness:** `formal/invariants.formal.mjs`
 
