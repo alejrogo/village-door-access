@@ -10,6 +10,7 @@ import {
   getCookie,
   getRequestIP,
   getRequestProtocol,
+  getRequestUrl,
   setCookie,
 } from "@tanstack/react-start/server";
 
@@ -18,6 +19,7 @@ import {
   SESSION_HOURS,
   tokenIsAdminSession,
 } from "@/lib/admin-session-token";
+import { normalizeSiteOrigin } from "@/lib/agent-readiness";
 
 const COOKIE = "access_admin";
 
@@ -53,4 +55,12 @@ export const clientThrottleKey = (): string => {
     ip = "unknown";
   }
   return createHash("sha256").update(`login:${ip}`).digest("hex");
+};
+
+export const getRequestOrigin = (): string => {
+  try {
+    return normalizeSiteOrigin(getRequestUrl().origin);
+  } catch {
+    return "http://127.0.0.1:8080";
+  }
 };

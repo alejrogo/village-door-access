@@ -1,0 +1,90 @@
+import { origin } from "@origin/ci";
+
+const COMMON_STEPS = [
+  "git config --global --add safe.directory /workspace",
+  'git config --global --add safe.directory "$PWD"',
+  "corepack enable && corepack prepare pnpm@12.29.0 --activate",
+  "pnpm install --frozen-lockfile",
+];
+
+origin({
+  jobs: {
+    ci: {
+      env: {
+        CI: "true",
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+        HUSKY: "0",
+      },
+      image: "node:24.22.3",
+      inputs: [
+        ".agents/**",
+        ".env.example",
+        ".github/**",
+        ".gitignore",
+        ".husky/**",
+        ".lintstagedrc.json",
+        "AGENTS.md",
+        "LICENSE",
+        "README.md",
+        "components.json",
+        "docs/**",
+        "formal/**",
+        "origin.ci.ts",
+        "oxfmt.config.mts",
+        "oxlint.config.mts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "prisma/**",
+        "prisma.config.ts",
+        "public/**",
+        "scripts/**",
+        "src/**",
+        "startup.sh",
+        "tsconfig.json",
+        "vercel.json",
+        "vite.config.ts",
+      ],
+      reportWhenUnselected: "skipped",
+      steps: [
+        ...COMMON_STEPS,
+        "pnpm typecheck",
+        "pnpm check",
+        "pnpm test",
+        "pnpm verify:formal",
+        "pnpm exec vite build",
+      ],
+    },
+    formal: {
+      env: {
+        CI: "true",
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
+        HUSKY: "0",
+      },
+      image: "node:24.22.3",
+      inputs: [
+        ".agents/skills/verify-formal/**",
+        ".husky/**",
+        "formal/**",
+        "origin.ci.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "prisma/schema.prisma",
+        "prisma.config.ts",
+        "scripts/prepare-hooks.mjs",
+        "scripts/register-alias.mjs",
+        "src/env.ts",
+        "src/lib/**",
+        "tsconfig.json",
+      ],
+      reportWhenUnselected: "skipped",
+      steps: [...COMMON_STEPS, "pnpm verify:formal"],
+    },
+  },
+  on: {
+    pull_request: {
+      branches: ["main"],
+    },
+  },
+});
