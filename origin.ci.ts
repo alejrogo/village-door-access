@@ -3,7 +3,7 @@ import { origin } from "@origin/ci";
 const COMMON_STEPS = [
   "git config --global --add safe.directory /workspace",
   'git config --global --add safe.directory "$PWD"',
-  "corepack enable && corepack prepare pnpm@12.30.1 --activate",
+  "corepack enable && corepack prepare pnpm@12.29.0 --activate",
   "pnpm install --frozen-lockfile",
 ];
 
