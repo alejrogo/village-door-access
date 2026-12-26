@@ -10,10 +10,16 @@ import { Toaster } from "sonner";
 
 import { SiteFooter } from "@/components/site-footer";
 import { getAdminSession } from "@/lib/access.functions";
+import {
+  buildHomeJsonLd,
+  canonicalUrlFor,
+  normalizeSiteOrigin,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+} from "@/lib/agent-readiness";
 
 import appCss from "../styles.css?url";
-
-const APP_NAME = "Acceso";
 
 const RootDocument = () => {
   const session = Route.useLoaderData();
@@ -30,12 +36,14 @@ const RootDocument = () => {
                 Acceso
               </p>
             </Link>
-            <Link
-              className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-fg"
-              to={session.ok ? "/admin" : "/login"}
-            >
-              Gestión
-            </Link>
+            <nav aria-label="Navegación principal">
+              <Link
+                className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-fg"
+                to={session.ok ? "/admin" : "/login"}
+              >
+                Gestión
+              </Link>
+            </nav>
           </header>
           <Outlet />
           <SiteFooter />
@@ -57,36 +65,58 @@ const RootDocument = () => {
 
 export const Route = createRootRoute({
   staleTime: 60_000,
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Acceso — código de puerta" },
-      {
-        name: "description",
-        content: "Código de acceso de la puerta y registro de visitas.",
-      },
-      { name: "apple-mobile-web-app-title", content: APP_NAME },
-      { name: "theme-color", content: "#efe8de" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/icon-180.png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap",
-      },
-    ],
-  }),
+  head: ({ loaderData, match }) => {
+    const origin = normalizeSiteOrigin(
+      loaderData?.origin ?? "http://127.0.0.1:8080"
+    );
+    const pathname = match.pathname || "/";
+    const canonical = canonicalUrlFor(origin, pathname);
+    const ogImage = `${origin}/icon-180.png`;
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: SITE_TITLE },
+        {
+          name: "description",
+          content: SITE_DESCRIPTION,
+        },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: SITE_NAME },
+        { property: "og:title", content: SITE_TITLE },
+        { property: "og:description", content: SITE_DESCRIPTION },
+        { property: "og:url", content: canonical },
+        { property: "og:image", content: ogImage },
+        { name: "apple-mobile-web-app-title", content: SITE_NAME },
+        { name: "theme-color", content: "#efe8de" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [
+        { rel: "canonical", href: canonical },
+        { rel: "alternate", type: "text/markdown", href: "/index.md" },
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+        { rel: "stylesheet", href: appCss },
+        { rel: "manifest", href: "/manifest.webmanifest" },
+        { rel: "apple-touch-icon", href: "/icon-180.png" },
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        {
+          rel: "preconnect",
+          href: "https://fonts.gstatic.com",
+          crossOrigin: "anonymous",
+        },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap",
+        },
+      ],
+      scripts: [
+        {
+          children: JSON.stringify(buildHomeJsonLd(origin)),
+          type: "application/ld+json",
+        },
+      ],
+    };
+  },
   loader: () => getAdminSession(),
   component: RootDocument,
 });

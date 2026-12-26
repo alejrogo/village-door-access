@@ -344,6 +344,23 @@ test("startup.sh restarts the same dev server pnpm dev starts", () => {
   );
 });
 
+test("origin.ci.ts stays aligned with packageManager and runs ci and formal jobs", () => {
+  const { packageManager } = JSON.parse(read("package.json"));
+  const ciConfig = read("origin.ci.ts");
+  assert.ok(
+    typeof packageManager === "string" && packageManager.startsWith("pnpm@"),
+    "package.json must declare a pnpm packageManager."
+  );
+  assert.ok(
+    ciConfig.includes(`corepack prepare ${packageManager} --activate`),
+    `origin.ci.ts must prepare ${packageManager} to match package.json.`
+  );
+  assert.match(ciConfig, /\bci:\s*\{/u);
+  assert.match(ciConfig, /\bformal:\s*\{/u);
+  assert.match(ciConfig, /pnpm verify:formal/u);
+  assert.match(ciConfig, /pnpm exec vite build/u);
+});
+
 test("paths and links in Markdown files point at files that exist", () => {
   const broken = [];
   for (const file of tracked.filter((name) => name.endsWith(".md"))) {

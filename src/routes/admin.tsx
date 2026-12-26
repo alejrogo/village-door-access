@@ -278,10 +278,6 @@ const AdminPage = () => {
           return;
         }
         setState(next);
-        setRenameValue(
-          next.locations.find((row) => row.id === next.selectedLocationId)
-            ?.name ?? ""
-        );
         setVisits(visitData.visits);
         setTodayCount(visitData.todayCount);
         setTotalCount(visitData.totalCount);
@@ -388,13 +384,14 @@ const AdminPage = () => {
       const result = await createLocation({ data: { name: newName } });
       if (result.ok) {
         setNewName("");
-        toast.success("Ubicación creada.");
         await refreshState(result.location.id);
         await navigate({ search: { location: result.location.id } });
         await router.invalidate();
-      } else {
-        toast.error(result.error);
+        setBusy(false);
+        toast.success("Ubicación creada.");
+        return;
       }
+      toast.error(result.error);
     } catch {
       toast.error("No se ha podido crear la ubicación.");
     }

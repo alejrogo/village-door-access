@@ -37,7 +37,7 @@ The Location picker is tabs for a few doors, then a select (mobile at 4+, deskto
 
 ## Develop
 
-You need [Node.js](https://nodejs.org/) 22+ and [pnpm](https://pnpm.io/) 11 (`packageManager` in `package.json`).
+You need [Node.js](https://nodejs.org/) 22+ and [pnpm](https://pnpm.io/) 12 (`packageManager` in `package.json`).
 
 ```sh
 git clone git@github.com:differentgrowth/village-door-access.git
@@ -60,6 +60,7 @@ Local Docker values live in `.env.development.local` (gitignored). Vite, Prisma,
 | `pnpm check` | Lint guard and Ultracite check (Oxlint + Oxfmt) |
 | `pnpm test` | Offline Node unit and guardrail tests under `scripts/**/*.test.mjs` |
 | `pnpm test:postgres` | PostgreSQL migration and domain tests under `scripts/**/*.postgres.mjs` (needs `DATABASE_URL`) |
+| `pnpm verify:formal` | Exhaustive finite-domain and state-machine invariant checks under `formal/**/*.formal.mjs` |
 | `pnpm build` | `prisma generate`, `prisma migrate deploy`, then the Nitro / Vercel bundle |
 | `pnpm db:migrate` | `prisma migrate deploy` (unpooled URL if `DATABASE_URL_UNPOOLED` is set) |
 | `pnpm preview` | Serve the production build on 8080 |

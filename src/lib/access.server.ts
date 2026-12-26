@@ -19,6 +19,7 @@ import {
 import {
   clearAdminSession,
   clientThrottleKey,
+  getRequestOrigin,
   isAdminSession,
   requireAdmin,
   writeAdminSession,
@@ -129,8 +130,9 @@ export const rotateAccessCode = async (
     select: { currentCode: true },
     where: { id: locationId },
   });
+  const previousCode = current?.currentCode ?? null;
   let next = randomCode();
-  if (current?.currentCode && next === current.currentCode) {
+  while (next === previousCode) {
     next = randomCode();
   }
   const historyId = randomUUID();
@@ -312,21 +314,23 @@ export const registerVisitImpl = async (input: {
   const visitedAt = new Date().toISOString();
 
   await purgeExpiredVisits();
-  await prisma.visit.create({
-    data: {
-      accessCode: location.currentCode,
-      emailError: null,
-      emailSent: false,
-      id,
-      locationId: location.id,
-      visitedAt: new Date(visitedAt),
-      visitorName: nameOrError,
-    },
-  });
-  await prisma.location.update({
-    data: { visitCount: { increment: 1 } },
-    where: { id: location.id },
-  });
+  await prisma.$transaction([
+    prisma.visit.create({
+      data: {
+        accessCode: location.currentCode,
+        emailError: null,
+        emailSent: false,
+        id,
+        locationId: location.id,
+        visitedAt: new Date(visitedAt),
+        visitorName: nameOrError,
+      },
+    }),
+    prisma.location.update({
+      data: { visitCount: { increment: 1 } },
+      where: { id: location.id },
+    }),
+  ]);
 
   const mail = await sendVisitEmail({
     code: location.currentCode,
@@ -356,6 +360,7 @@ export const registerVisitImpl = async (input: {
 export const getAdminSessionImpl = () => ({
   emailConfigured: isEmailConfigured(),
   ok: isAdminSession(),
+  origin: getRequestOrigin(),
 });
 
 export const adminLoginImpl = (input: {

@@ -13,5 +13,5 @@
     "rootDir": "./src",
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "server"]
+  "include": ["src"]
 }

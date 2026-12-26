@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Copy, LoaderCircle } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
@@ -13,7 +13,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,7 +121,9 @@ const Home = () => {
     <main className="stagger-in flex flex-1 flex-col gap-5 lg:grid lg:grid-cols-2 lg:content-start lg:items-start">
       <Card>
         <CardHeader>
-          <CardTitle>Registra tu visita</CardTitle>
+          <h1 className="font-display text-base leading-snug font-medium">
+            Registra tu visita
+          </h1>
           <CardDescription>
             {state.emailConfigured
               ? "Elige la puerta, deja tu nombre y verás el código. Se enviará un aviso con la fecha."
@@ -188,7 +189,9 @@ const Home = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Código de la puerta</CardTitle>
+          <h2 className="font-display text-base leading-snug font-medium">
+            Código de la puerta
+          </h2>
           <CardDescription>
             {codeVisible
               ? `Visible desde ${formatDateTime(revealed.at)}`
@@ -215,12 +218,24 @@ const Home = () => {
       </Card>
 
       <p className="px-1 text-center text-xs leading-relaxed text-muted-foreground lg:col-span-2">
-        El código lo rota quien gestiona el acceso. Si no abre, espera un
-        momento o avisa en el ayuntamiento.
+        Cada instalación municipal tiene un código de cuatro cifras que rota
+        quien gestiona el acceso. Si escaneas la pegatina QR de la puerta, la
+        ubicación se selecciona automáticamente. Si el código no abre, espera un
+        momento o avisa en el{" "}
+        <Link className="underline underline-offset-2" to="/contact">
+          ayuntamiento
+        </Link>
+        .
       </p>
       <p className="px-1 text-center text-xs leading-relaxed text-muted-foreground lg:col-span-2">
-        El nombre se usa solo para el registro de acceso y se borra a los 90
-        días. Responsable: Ayuntamiento de Aldearrodrigo.
+        El nombre y apellidos se utilizan solo para el registro de acceso
+        municipal y se borran automáticamente a los 90 días, conservando
+        únicamente el recuento anónimo de visitas. Responsable: Ayuntamiento de
+        Aldearrodrigo.{" "}
+        <Link className="underline underline-offset-2" to="/privacy">
+          Política de privacidad
+        </Link>
+        .
       </p>
     </main>
   );

@@ -15,7 +15,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +56,9 @@ const Login = () => {
     <main className="stagger-in flex flex-1 flex-col gap-5">
       <Card>
         <CardHeader>
-          <CardTitle>Gestión del acceso</CardTitle>
+          <h1 className="font-display text-base leading-snug font-medium">
+            Gestión del acceso
+          </h1>
           <CardDescription>
             Introduce la contraseña para rotar códigos y ver el registro.
           </CardDescription>

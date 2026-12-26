@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { test } from "node:test";
+import { after as afterAll, test } from "node:test";
 
 import { FIRST_LOCATION_ID } from "../src/lib/access.rules.ts";
 import {
@@ -31,6 +31,10 @@ const removeTestLocation = async (locationId) => {
   await prisma.accessCode.deleteMany({ where: { locationId } });
   await prisma.location.deleteMany({ where: { id: locationId } });
 };
+
+afterAll(async () => {
+  await getPrisma().$disconnect();
+});
 
 test("purgeExpiredVisits erases old Visit rows and does not decrement Visit count", async () => {
   await getPublicStateImpl();
