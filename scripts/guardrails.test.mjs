@@ -344,7 +344,7 @@ test("startup.sh restarts the same dev server pnpm dev starts", () => {
   );
 });
 
-test("origin.ci.ts stays aligned with packageManager and runs ci and formal jobs", () => {
+test("origin.ci.ts stays aligned with packageManager and runs formal checks inside ci", () => {
   const { packageManager } = JSON.parse(read("package.json"));
   const ciConfig = read("origin.ci.ts");
   assert.ok(
@@ -356,7 +356,7 @@ test("origin.ci.ts stays aligned with packageManager and runs ci and formal jobs
     `origin.ci.ts must prepare ${packageManager} to match package.json.`
   );
   assert.match(ciConfig, /\bci:\s*\{/u);
-  assert.match(ciConfig, /\bformal:\s*\{/u);
+  assert.doesNotMatch(ciConfig, /\bformal:\s*\{/u);
   assert.match(ciConfig, /pnpm verify:formal/u);
   assert.match(ciConfig, /pnpm exec vite build/u);
 });
